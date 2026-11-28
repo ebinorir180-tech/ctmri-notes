@@ -183,7 +183,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 <header class="top">
   <div class="brand">
     <h1>CT・MRI 救急症例ノート</h1>
-    <p>新人診療放射線技師のための症例学習（試作版 v0.4・100症例）</p>
+    <p>新人診療放射線技師のための症例学習（v0.5・200症例）</p>
   </div>
   <div class="topright">
   <div class="themesw" role="group" aria-label="表示テーマ">
@@ -244,13 +244,12 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 </footer>
 
 <script>/* templates.js */
-/* 模式図テンプレート
+/* 模式図テンプレート v0.5
    各テンプレートは (p, o) => {under, over, anat} を返す。
-   p: 撮像条件ごとの色（PAL）、o: オプション。
+   p: 撮像条件ごとの色（PAL）＋ p.m（撮像条件）, p.ct（CTか）, p.cect（造影CTか）。o: オプション。
    症例の病変（les）は under と over の間に描かれ、{key} は p[key] に置き換わる。
-   anat: [x, y, tx, ty, 名前] 解剖ラベル（構造上の点 → ラベル位置）。 */
-
-const BASE_KEYS = {bone:0,marrow:0,wm:0,gm:0,csf:0,fat:0,soft:0,organ:0,air:0,lung:0,blood:0,vessel:0,fluid:0,lig:0,disc:0,nucleus:0,cord:0,cart:0,lens:0};
+   anat: [x, y, tx, ty, 名前] 解剖ラベル（構造上の点 → ラベル位置）。
+   v0.4 までの病変座標と互換になるよう、主要構造の位置は変えずに形を作り込んでいる。 */
 
 const PAL = {
   CT:   {bone:"#ececec",marrow:"#bdbdbd",wm:"#7a7a7a",gm:"#8a8a8a",csf:"#2c2c2c",fat:"#383838",soft:"#696969",organ:"#858585",air:"#030303",lung:"#141414",blood:"#d8d8d8",vessel:"#8a8a8a",fluid:"#535353",lig:"#6a6a6a",disc:"#757575",nucleus:"#757575",cord:"#747474",cart:"#6a6a6a",lens:"#a6a6a6"},
@@ -276,17 +275,16 @@ const E = (cx,cy,rx,ry,f,x="") => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry=
 const Ci = (cx,cy,r,f,x="") => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${x}/>`;
 const Pa = (d,f,x="") => `<path d="${d}" fill="${f}" ${x}/>`;
 const St = (d,s,w,x="") => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" ${x}/>`;
-/* 楕円の輪郭パス（evenodd で三日月や輪を作る用） */
 const ell = (cx,cy,rx,ry) => `M${cx-rx} ${cy} a${rx} ${ry} 0 1 0 ${2*rx} 0 a${rx} ${ry} 0 1 0 ${-2*rx} 0 `;
 const ring = (a,b,f,x="") => `<path fill-rule="evenodd" d="${ell(...a)}${ell(...b)}" fill="${f}" ${x}/>`;
 const mirrorX = d => d.replace(/([MLQCTA]?)(-?\d+\.?\d*) (-?\d+\.?\d*)/g, (m,c,x,y) => `${c}${240-(+x)} ${y}`);
-
+const both = (fn, d, ...a) => fn(d, ...a) + fn(mirrorX(d), ...a);
+const sc = (cx,cy,sx,sy) => `transform="translate(${cx} ${cy}) scale(${sx} ${sy}) translate(${-cx} ${-cy})"`;
 
 /* ---------- 実画像らしさのための手続き的な描写 ---------- */
 let CLIP = 0;
 function rng(seed){ let s = seed % 2147483647 || 1; return () => { s = s * 16807 % 2147483647; return (s - 1) / 2147483646; }; }
-/* 脳溝：脳表から内側へ向かう曲線 */
-function sulci(cx,cy,rx,ry,col,{n=34,len=[10,18],seed=7,skip=[]}={}){
+function sulci(cx,cy,rx,ry,col,{n=34,len=[10,18],seed=7,skip=[],w=1.3}={}){
   const r = rng(seed); let d = "";
   for (let k=0;k<n;k++){
     const t = k*2*Math.PI/n + (r()-0.5)*0.12;
@@ -294,14 +292,13 @@ function sulci(cx,cy,rx,ry,col,{n=34,len=[10,18],seed=7,skip=[]}={}){
     const ex = cx+rx*Math.cos(t), ey = cy+ry*Math.sin(t);
     const L = len[0] + r()*(len[1]-len[0]);
     const ux = (cx-ex), uy = (cy-ey), m = Math.hypot(ux,uy); const nx = ux/m, ny = uy/m;
-    const ix = ex+nx*L, iy = ey+ny*L, w = (r()-0.5)*8;
-    d += `M${ex.toFixed(1)} ${ey.toFixed(1)} Q${(ex+nx*L/2-ny*w).toFixed(1)} ${(ey+ny*L/2+nx*w).toFixed(1)} ${ix.toFixed(1)} ${iy.toFixed(1)} `;
-    if (r()>0.5){ const bx = ex+nx*L*0.45, by = ey+ny*L*0.45, s2 = r()>0.5?1:-1;
+    const ix = ex+nx*L, iy = ey+ny*L, ww = (r()-0.5)*8;
+    d += `M${ex.toFixed(1)} ${ey.toFixed(1)} Q${(ex+nx*L/2-ny*ww).toFixed(1)} ${(ey+ny*L/2+nx*ww).toFixed(1)} ${ix.toFixed(1)} ${iy.toFixed(1)} `;
+    if (r()>0.45){ const bx = ex+nx*L*0.45, by = ey+ny*L*0.45, s2 = r()>0.5?1:-1;
       d += `M${bx.toFixed(1)} ${by.toFixed(1)} l${(nx*5-ny*6*s2).toFixed(1)} ${(ny*5+nx*6*s2).toFixed(1)} `; }
   }
-  return `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.3" stroke-linecap="round" opacity="0.85"/>`;
+  return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="0.85"/>`;
 }
-/* 肺血管の樹状分岐（肺の楕円でクリップ） */
 function vesselTree(x,y,ang,len,w,depth,r,out){
   const x2 = x+Math.cos(ang)*len, y2 = y+Math.sin(ang)*len;
   out.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}" stroke-width="${w.toFixed(2)}"/>`);
@@ -310,119 +307,226 @@ function vesselTree(x,y,ang,len,w,depth,r,out){
   vesselTree(x2,y2,ang-spread,len*(0.62+r()*0.2),w*0.66,depth-1,r,out);
   vesselTree(x2,y2,ang+spread,len*(0.62+r()*0.2),w*0.66,depth-1,r,out);
 }
+/* lungs: 楕円 [cx,cy,rx,ry] またはパス文字列でクリップ */
 function lungVessels(lungs, hila, col, {seed=3, width=2.6, depth=5, opacity=1}={}){
   const r = rng(seed); let out = "";
   lungs.forEach((L,i) => {
     const id = `lc${++CLIP}`, [hx,hy,base] = hila[i], segs = [];
     [-1.1,-0.4,0.3,1.0].forEach(a => vesselTree(hx,hy,base+a+(r()-0.5)*0.3,14+r()*6,width,depth,r,segs));
-    out += `<clipPath id="${id}"><ellipse cx="${L[0]}" cy="${L[1]}" rx="${L[2]}" ry="${L[3]}"/></clipPath><g clip-path="url(#${id})" stroke="${col}" stroke-linecap="round" opacity="${opacity}">${segs.join("")}</g>`;
+    const shape = typeof L === "string" ? `<path d="${L}"/>` : `<ellipse cx="${L[0]}" cy="${L[1]}" rx="${L[2]}" ry="${L[3]}"/>`;
+    out += `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})" stroke="${col}" stroke-linecap="round" opacity="${opacity}">${segs.join("")}</g>`;
   });
   return out;
 }
-/* 小脳の葉（folia） */
-function folia(cx,cy,rx,ry,col){
-  let d = ""; for (let i=-3;i<=3;i++){ const y = cy+i*ry/4.2, w = rx*Math.sqrt(Math.max(0,1-(i/4.2)**2))*0.9;
+function folia(cx,cy,rx,ry,col,n=3){
+  let d = ""; for (let i=-n;i<=n;i++){ const y = cy+i*ry/(n+1.2), w = rx*Math.sqrt(Math.max(0,1-(i/(n+1.2))**2))*0.9;
     d += `M${(cx-w).toFixed(1)} ${(y+2).toFixed(1)} Q${cx} ${(y-3).toFixed(1)} ${(cx+w).toFixed(1)} ${(y+2).toFixed(1)} `; }
   return `<path d="${d}" fill="none" stroke="${col}" stroke-width="1" opacity="0.8"/>`;
+}
+/* CT の寝台（MRI では描かない） */
+function couch(p, y){
+  if (!p.ct) return "";
+  const c1 = p.m==="CTB" ? "#6a6a6a" : (p.m==="CTL" ? "#bdbdbd" : "#4c4c4c");
+  return `<path d="M12 ${y} Q120 ${y+11} 228 ${y}" fill="none" stroke="${c1}" stroke-width="2.4"/><path d="M22 ${y+6} Q120 ${y+17} 218 ${y+6}" fill="none" stroke="${c1}" stroke-width="5" opacity="0.7"/>`;
+}
+/* 体の輪郭：皮膚線・皮下脂肪・筋層 */
+function bodyWall(p, d, cx, cy, sx, sy, inner){
+  return `${Pa(d,p.fat,`stroke="${p.soft}" stroke-width="1.4"`)}
+    ${Pa(d,inner||p.soft,sc(cx,cy,sx,sy))}`;
+}
+/* 椎骨（横断）：椎体・椎弓・棘突起・横突起・脊柱管 */
+function vert(p, cx, cy, r, {cord=true, tp=true, rib=false}={}){
+  const cy2 = cy + r + 6.5;
+  const tpd = tp ? St(`M${cx-r*0.5} ${cy+r*0.75} L${cx-r*1.75} ${cy+r*1.0}`,p.bone,r*0.42)+St(`M${cx+r*0.5} ${cy+r*0.75} L${cx+r*1.75} ${cy+r*1.0}`,p.bone,r*0.42) : "";
+  const ribd = rib ? St(`M${cx-r*1.7} ${cy+r*0.95} Q${cx-r*2.6} ${cy+r*0.6} ${cx-r*3.3} ${cy-r*0.2}`,p.bone,r*0.35)+St(`M${cx+r*1.7} ${cy+r*0.95} Q${cx+r*2.6} ${cy+r*0.6} ${cx+r*3.3} ${cy-r*0.2}`,p.bone,r*0.35) : "";
+  return `${ribd}${tpd}
+    <path d="M${cx-r*0.52} ${cy+r*0.78} Q${cx-r*0.98} ${cy2+r*0.55} ${cx} ${cy2+r*0.72} Q${cx+r*0.98} ${cy2+r*0.55} ${cx+r*0.52} ${cy+r*0.78}" fill="none" stroke="${p.bone}" stroke-width="${(r*0.3).toFixed(1)}"/>
+    ${St(`M${cx} ${cy2+r*0.7} L${cx} ${cy2+r*1.12}`,p.bone,r*0.34)}
+    ${Ci(cx,cy,r,p.marrow,`stroke="${p.bone}" stroke-width="${Math.max(2,r*0.16).toFixed(1)}"`)}
+    ${E(cx,cy2,r*0.48,r*0.4,p.csf)}${cord?E(cx,cy2,r*0.26,r*0.22,p.cord):""}`;
 }
 
 const TPL = {};
 
-/* ---------- 頭部：側脳室レベル ---------- */
+/* ================= 頭部 ================= */
+function skull(p, cx, cy){
+  return `${E(cx,cy,88,102,"none",`stroke="${p.bone}" stroke-width="8"`)}${E(cx,cy,88,102,"none",`stroke="${p.marrow}" stroke-width="2.4"`)}
+    ${E(cx,cy,93.5,107.5,"none",`stroke="${p.soft}" stroke-width="1.1"`)}`;
+}
+function scalp(p, cx, cy){ return E(cx,cy,93,107,p.fat); }
+
+/* ---------- 頭部：側脳室・基底核レベル ---------- */
 TPL["head-vent"] = { name:"頭部 横断（側脳室・基底核レベル）", draw:(p,o={}) => {
   const s = o.shift||0;
-  const fhR = "M113 80 Q99 90 102 108 L112 107 Q109 93 117 82Z", phR = "M110 142 Q100 152 98 170 L105 170 Q107 156 115 146Z";
-  const putR = "M84 100 Q72 118 84 138 Q92 118 84 100Z";
+  const caud = "M101 84 Q90 88 90 99 Q91 109 101 111 Q104 97 101 84Z";
+  const put  = "M82 98 Q71 118 82 141 Q90 120 82 98Z";
+  const gp   = "M88 107 Q84 120 89 134 Q95 120 88 107Z";
+  const thal = "M101 116 Q98 129 104 139 Q112 143 118 137 L118 116 Q110 111 101 116Z";
+  const fh   = "M117 79 Q105 81 101 93 Q99 104 104 108 L116 106 Q113 96 117 86Z";
+  const at   = "M112 140 Q100 147 97 160 Q96 170 103 173 L108 169 Q105 157 116 146Z";
+  const syl  = "M55 106 Q65 111 68 118 Q65 125 55 131 Q59 119 55 106Z";
+  const chor = p.ct ? "#cfcfcf" : p.gm;
+  const falx = p.ct ? "#9a9a9a" : p.csf;
   return {
   under:`
-    ${E(120,120,93,107,"none",`stroke="${p.fat}" stroke-width="3"`)}
-    ${E(120,120,84,98,p.wm)}
-    ${E(120,120,80,94,"none",`stroke="${p.gm}" stroke-width="6"`)}
-    ${sulci(120,120,83,97,p.csf,{seed:11,skip:[[1.45,1.69],[4.59,4.83]]})}
+    ${scalp(p,120,120)}
+    ${E(120,120,84,98,p.csf)}
+    ${E(120,120,82.6,96.6,p.wm)}
+    ${E(120,120,79,93,"none",`stroke="${p.gm}" stroke-width="7"`)}
+    ${sulci(120,120,82,96,p.csf,{seed:11,skip:[[1.45,1.69],[4.59,4.83]]})}
     <g transform="translate(${-s},0)">
-      ${St("M66 100 Q61 118 66 138",p.gm,4)}${St("M174 100 Q179 118 174 138",p.gm,4)}
-      ${St("M56 104 Q60 118 56 134",p.csf,2)}${St("M184 104 Q180 118 184 134",p.csf,2)}
-      ${E(96,98,6,10,p.gm)}${E(144,98,6,10,p.gm)}
-      ${Pa(putR,p.gm)}${Pa(mirrorX(putR),p.gm)}
-      ${E(109,126,9,12,p.gm)}${E(131,126,9,12,p.gm)}
-      ${Pa(fhR,p.csf)}${Pa(mirrorX(fhR),p.csf)}
-      <rect x="118.5" y="112" width="3" height="24" fill="${p.csf}"/>
-      ${Pa(phR,p.csf)}${Pa(mirrorX(phR),p.csf)}
-      ${St("M120 24 L120 80",p.csf,1.6)}${St("M120 150 L120 216",p.csf,1.6)}
+      ${both(Pa,syl,p.csf)}
+      ${both(St,"M67 98 Q61 118 67 140",p.gm,4.5)}
+      ${both(St,"M74 99 Q69 118 74 139",p.gm,1.3)}
+      ${both(Pa,caud,p.gm)}
+      ${both(Pa,put,p.gm)}
+      ${both(Pa,gp,p.gm,'opacity="0.55"')}
+      ${both(Pa,thal,p.gm)}
+      ${both(Pa,fh,p.csf)}
+      <rect x="118.6" y="110" width="2.8" height="27" rx="1.2" fill="${p.csf}"/>
+      ${both(Pa,at,p.csf)}
+      ${Ci(103,160,2.6,chor)}${Ci(137,160,2.6,chor)}
+      ${p.ct ? Ci(120,144,1.8,"#d6d6d6") : ""}
+      ${St("M120 24 L120 78",falx,1.6)}${St("M120 152 L120 216",falx,1.6)}
     </g>`,
-  over:`${E(120,120,88,102,"none",`stroke="${p.bone}" stroke-width="8"`)}${E(120,120,88,102,"none",`stroke="${p.marrow}" stroke-width="2.4"`)}`,
+  over:skull(p,120,120),
   anat:[[92,48,6,22,"前頭葉"],[96,98,6,56,"尾状核頭"],[80,118,6,90,"被殻"],[64,130,6,124,"島皮質"],[109,128,6,158,"視床"],[100,206,6,226,"後頭葉"],
-        [120,40,234,16,"大脳縦裂"],[127,92,234,50,"側脳室前角"],[146,118,234,86,"内包"],[120,124,234,122,"第3脳室"],[138,160,234,166,"側脳室後角"],[206,150,234,204,"頭蓋骨"]]
+        [120,40,234,16,"大脳縦裂"],[127,92,234,50,"側脳室前角"],[146,118,234,86,"内包"],[120,124,234,122,"第3脳室"],[137,160,234,166,"脈絡叢（側脳室三角部）"],[206,150,234,204,"頭蓋骨"]]
 };}};
 
-/* ---------- 頭部：脳底槽レベル ---------- */
+/* ---------- 頭部：脳底槽・中脳レベル ---------- */
 const SAH_SHAPES = f => `
   ${Pa("M120 98 L141 110 L134 132 L106 132 L99 110 Z",f)}
   ${St("M141 110 Q160 100 180 98",f,6)}${St("M99 110 Q80 100 60 98",f,6)}
   ${St("M120 98 L120 36",f,3)}
   ${Ci(120,151,20,f)}`;
+const MIDBRAIN = "M104 139 Q99 152 107 164 Q113 170 120 168 Q127 170 133 164 Q141 152 136 139 Q128 146 120 142 Q112 146 104 139Z";
 TPL["head-base"] = { name:"頭部 横断（脳底槽・中脳レベル）", draw:(p,o={}) => ({
   under:`
-    ${E(120,122,93,107,"none",`stroke="${p.fat}" stroke-width="3"`)}
-    ${E(120,122,84,98,p.wm)}
-    ${E(120,122,80,94,"none",`stroke="${p.gm}" stroke-width="6"`)}
-    ${sulci(120,122,83,97,p.csf,{seed:23,n:28,len:[8,14],skip:[[1.2,1.95],[4.59,4.83]]})}
+    ${scalp(p,120,122)}
+    ${E(120,122,84,98,p.csf)}
+    ${E(120,122,82.6,96.6,p.wm)}
+    ${E(120,122,79,93,"none",`stroke="${p.gm}" stroke-width="7"`)}
+    ${sulci(120,122,82,96,p.csf,{seed:23,n:28,len:[8,14],skip:[[1.2,1.95],[4.59,4.83]]})}
+    ${both(St,"M62 98 Q66 84 80 76",p.csf,1.4)}
     ${SAH_SHAPES(p.csf)}
-    ${E(120,151,15,14,p.gm)}
-    ${Pa("M74 136 Q80 132 86 140 Q80 146 74 136Z",p.csf)}${Pa("M166 136 Q160 132 154 140 Q160 146 166 136Z",p.csf)}
-    ${E(120,198,12,14,p.gm)}`,
-  over:`${E(120,122,88,102,"none",`stroke="${p.bone}" stroke-width="8"`)}${E(120,122,88,102,"none",`stroke="${p.marrow}" stroke-width="2.4"`)}`,
-  anat:[[90,56,6,24,"前頭葉（眼窩面）"],[66,150,6,170,"側頭葉"],[80,138,6,130,"側脳室下角"],[106,152,6,206,"迂回槽"],
-        [128,114,234,88,"鞍上槽"],[166,101,234,56,"シルビウス裂"],[120,151,234,150,"中脳"],[120,198,234,212,"小脳虫部"]]
+    ${Pa(MIDBRAIN,p.wm)}
+    ${Pa("M114 141 L120 150 L126 141Z",p.csf)}
+    ${Ci(120,159,1.7,p.csf)}
+    ${E(120,165,9,3,p.gm,'opacity="0.6"')}
+    ${both(Pa,"M74 136 Q80 132 86 140 Q80 146 74 136Z",p.csf)}
+    ${both(St,"M88 128 Q96 122 100 116",p.gm,3)}
+    ${E(120,198,12,14,p.gm)}${folia(120,198,11,12,p.csf,2)}
+    ${both(St,"M108 206 Q100 216 92 214",p.csf,1.4)}`,
+  over:skull(p,120,122),
+  anat:[[90,56,6,24,"前頭葉（眼窩面）"],[66,150,6,170,"側頭葉"],[80,138,6,130,"側脳室下角"],[106,152,6,206,"迂回槽"],[92,124,6,100,"鉤（海馬傍回）"],
+        [128,114,234,88,"鞍上槽"],[166,101,234,56,"シルビウス裂"],[126,156,234,150,"中脳（大脳脚）"],[120,159,234,176,"中脳水道"],[120,198,234,212,"小脳虫部"]]
 })};
 
-/* ---------- 頭部：後頭蓋窩（橋）レベル ---------- */
+/* ---------- 頭部：後頭蓋窩・橋レベル ---------- */
+const PONS = "M100 116 Q97 136 107 146 Q120 151 133 146 Q143 136 140 116 Q130 110 120 112 Q110 110 100 116Z";
 TPL["head-post"] = { name:"頭部 横断（後頭蓋窩・橋レベル）", draw:(p,o={}) => ({
   under:`
-    ${E(120,124,93,107,"none",`stroke="${p.fat}" stroke-width="3"`)}
+    ${scalp(p,120,124)}
     ${E(120,124,84,98,p.wm)}
     ${E(66,92,26,30,p.gm)}${E(174,92,26,30,p.gm)}
-    ${E(88,180,32,28,p.gm)}${E(152,180,32,28,p.gm)}${folia(88,180,30,26,p.csf)}${folia(152,180,30,26,p.csf)}${E(120,184,10,24,p.wm)}
-    ${E(120,128,22,18,p.wm)}
+    ${sulci(66,92,25,29,p.csf,{seed:31,n:10,len:[5,9]})}${sulci(174,92,25,29,p.csf,{seed:37,n:10,len:[5,9]})}
+    ${E(88,180,32,28,p.gm)}${E(152,180,32,28,p.gm)}${folia(88,180,30,26,p.csf)}${folia(152,180,30,26,p.csf)}
+    ${E(120,186,10,24,p.wm)}${St("M120 166 L120 206",p.csf,0.8)}
+    ${both(Pa,"M104 140 Q92 148 84 162 Q96 160 110 150Z",p.wm)}
+    ${Pa(PONS,p.wm)}
+    ${both(Pa,"M100 117 Q91 120 87 129 Q95 133 102 132Z",p.csf)}
     ${St("M100 112 Q120 104 140 112",p.csf,3)}
+    ${Ci(120,108,2.6,p.vessel)}
     ${Pa("M112 146 L128 146 L120 160Z",p.csf)}
+    ${E(120,212,9,4,p.csf)}
     ${E(120,80,18,12,p.air,`stroke="${p.bone}" stroke-width="2"`)}
     ${E(120,103,10,6,p.bone)}
-    ${St("M54 140 L100 112",p.bone,9)}${St("M186 140 L140 112",p.bone,9)}
-    ${Ci(48,150,3,p.air)}${Ci(54,156,2.5,p.air)}${Ci(192,150,3,p.air)}${Ci(186,156,2.5,p.air)}`,
-  over:`${E(120,124,88,102,"none",`stroke="${p.bone}" stroke-width="8"`)}${E(120,124,88,102,"none",`stroke="${p.marrow}" stroke-width="2.4"`)}`,
-  anat:[[60,90,6,58,"側頭葉"],[74,128,6,124,"錐体骨"],[86,184,6,206,"小脳半球"],[50,152,6,160,"乳突蜂巣"],
-        [120,80,234,44,"蝶形骨洞"],[124,126,234,104,"橋"],[120,152,234,150,"第4脳室"],[120,192,234,214,"小脳虫部"]]
+    ${both(Pa,"M50 146 L98 111 L104 117 L60 154Z",p.bone)}
+    ${both(St,"M92 123 L76 127",p.csf,2.4)}
+    ${[[46,150,3],[52,157,2.6],[44,160,2.2],[56,148,2]].map(([x,y,r])=>Ci(x,y,r,p.air)+Ci(240-x,y,r,p.air)).join("")}`,
+  over:skull(p,120,124),
+  anat:[[60,90,6,58,"側頭葉"],[66,136,6,124,"錐体骨"],[84,127,6,100,"内耳道"],[86,184,6,206,"小脳半球"],[48,154,6,160,"乳突蜂巣"],
+        [120,80,234,40,"蝶形骨洞"],[120,108,234,64,"脳底動脈"],[124,128,234,104,"橋"],[140,124,234,130,"小脳橋角槽"],[120,152,234,156,"第4脳室"],[120,192,234,214,"小脳虫部"]]
 })};
 
-/* ---------- 顔面：眼窩レベル ---------- */
+/* ---------- 頭部：正中矢状断（新規） ---------- */
+TPL["head-sag"] = { name:"頭部 正中矢状断（左が前方）", draw:(p,o={}) => {
+  const tonsil = o.tonsil || 0;   /* キアリ奇形：扁桃の下垂量 */
+  return {
+  under:`
+    <rect width="240" height="240" fill="#000"/>
+    ${Pa("M30 116 C26 52 78 14 130 14 C188 14 226 56 224 118 C222 156 210 182 200 240 L110 240 Q96 210 80 200 Q50 196 30 176 Z",p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
+    ${Pa("M150 186 Q190 184 206 200 L206 240 L150 240Z",p.soft)}
+    ${Pa("M36 118 C34 60 82 24 130 24 C184 24 216 62 214 116 C213 140 206 160 196 176 L176 182 Q150 176 134 172 L128 128 L104 124 Q78 124 52 130 Z",p.bone)}
+    ${Pa("M42 118 C40 66 84 31 130 31 C180 31 208 66 207 114 C206 138 200 154 190 168 L176 176 Q152 170 136 166 L130 126 L104 120 Q78 120 50 124 Z",p.csf)}
+    ${Pa("M44 116 C42 68 86 34 130 34 C178 34 205 68 204 112 C203 128 196 140 186 146 Q170 140 154 136 Q140 128 134 124 L104 118 Q78 118 52 122 Z",p.wm)}
+    ${sulci(124,80,78,46,p.gm,{seed:51,n:26,len:[8,14],skip:[[0.3,2.8]],w:3})}
+    ${sulci(124,80,80,48,p.csf,{seed:51,n:26,len:[6,12],skip:[[0.3,2.8]]})}
+    ${St("M86 108 Q72 96 86 82 Q120 68 158 82 Q172 92 162 108",p.ct?p.wm:(p.m==="T1"||p.m==="T1C"?"#c8c8c8":p.wm),7)}
+    ${Pa("M90 98 Q120 82 154 94 Q152 102 142 104 Q120 98 98 104Z",p.csf)}
+    ${St("M100 104 Q122 98 146 104",p.wm,2)}
+    ${Pa("M112 106 Q124 104 136 110 L134 126 L114 124 Q108 116 112 106Z",p.csf)}
+    ${E(104,118,4,2.4,p.wm)}
+    ${St("M108 118 L111 126",p.gm,1.6)}
+    ${Pa("M100 124 Q103 137 112 138 Q121 137 123 124 L120 122 Q112 130 103 122Z",p.bone)}
+    ${E(111,130,8,5,p.gm)}
+    ${E(102,150,15,13,p.air,`stroke="${p.bone}" stroke-width="2"`)}
+    ${St("M123 124 L132 176",p.bone,7)}
+    ${E(46,112,6,8,p.air,`stroke="${p.bone}" stroke-width="1.5"`)}
+    ${Pa("M134 124 Q146 122 150 130 L146 140 L134 138Z",p.wm)}
+    ${St("M138 126 Q148 134 156 144",p.csf,1.8)}
+    ${Pa("M130 136 Q124 150 130 164 L150 164 Q154 150 148 136Z",p.wm)}
+    ${Pa("M131 164 L149 164 L147 184 L133 184Z",p.wm)}
+    ${Pa("M126 184 L154 184 L152 240 L128 240Z",p.csf)}
+    ${Pa("M134 184 L146 184 L145 240 L135 240Z",p.cord)}
+    ${E(180,150,30,24,p.gm)}${folia(180,150,28,22,p.csf,3)}
+    ${St("M162 150 Q176 144 190 140 M166 156 Q180 156 194 160 M164 146 Q172 136 184 130",p.wm,1.6)}
+    ${Pa("M150 138 L164 148 L150 158Z",p.csf)}
+    ${E(186,176,12,7,p.csf)}
+    ${E(163,170+tonsil/2,9,7+tonsil/2,p.gm)}
+    ${Pa("M88 168 Q104 160 120 166 L122 178 Q104 176 88 182Z",p.air)}
+    ${Pa("M50 172 L118 164 L118 168 L52 178Z",p.bone)}
+    ${E(124,190,4,5,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
+    ${Pa("M128 186 L136 186 L137 202 L127 202Z",p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
+    ${Pa("M118 202 L140 202 L141 232 L117 232Z",p.marrow,`stroke="${p.bone}" stroke-width="1.8"`)}
+    ${E(168,192,9,5,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
+    ${St("M132 177 L172 184",p.ct?"#777":"#555",0.8,'stroke-dasharray="2 2"')}`,
+  over:"",
+  anat:[[86,84,6,40,"脳梁（膝部）"],[120,92,6,64,"側脳室"],[104,118,6,96,"視交叉"],[111,130,6,120,"下垂体"],[102,150,6,150,"蝶形骨洞"],[128,150,6,176,"斜台"],[130,194,6,206,"歯突起"],
+        [160,92,234,40,"脳梁（膨大部）"],[124,116,234,74,"第3脳室"],[146,134,234,104,"中脳水道"],[140,150,234,130,"橋"],[156,148,234,154,"第4脳室"],[190,140,234,178,"小脳"],[163,172,234,200,"小脳扁桃"],[140,214,234,226,"脊髄"]]
+};}};
+
+/* ================= 顔面・頸部 ================= */
 TPL["face-orbit"] = { name:"顔面 横断（眼窩レベル）", draw:(p,o={}) => {
   const L = (d,w,c) => St(d,c,w)+St(mirrorX(d),c,w);
   return {
   under:`
-    ${E(120,128,94,102,p.fat)}
+    ${E(120,128,94,102,p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
+    ${both(Pa,"M44 70 Q40 110 52 140 L64 136 Q56 108 58 70Z",p.soft)}
     ${E(70,170,30,30,p.wm)}${E(170,170,30,30,p.wm)}
-    <rect x="102" y="50" width="36" height="68" fill="${p.air}"/>
-    ${[62,76,90,104].map(y=>St(`M102 ${y} L138 ${y}`,p.bone,1)).join("")}${St("M120 50 L120 118",p.bone,1.2)}
+    ${sulci(70,170,29,29,p.csf,{seed:61,n:9,len:[5,8]})}${sulci(170,170,29,29,p.csf,{seed:67,n:9,len:[5,8]})}
+    <rect x="102" y="50" width="36" height="68" rx="3" fill="${p.air}"/>
+    ${[60,70,80,90,100,110].map(y=>St(`M102 ${y} L138 ${y}`,p.bone,0.9)).join("")}${[111,129].map(x=>St(`M${x} 50 L${x} 118`,p.bone,0.8)).join("")}${St("M120 46 L120 118",p.bone,1.4)}
     ${E(120,142,18,12,p.air,`stroke="${p.bone}" stroke-width="2"`)}
-    ${Ci(80,72,20,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}${Ci(160,72,20,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}
+    ${Ci(80,72,20,p.fluid,`stroke="${p.soft}" stroke-width="2.2"`)}${Ci(160,72,20,p.fluid,`stroke="${p.soft}" stroke-width="2.2"`)}
     ${E(80,55,7,3,p.lens)}${E(160,55,7,3,p.lens)}
-    ${L("M82 92 L108 128",4,p.soft)}
+    ${L("M82 92 Q96 108 108 128",4,p.soft)}
     ${L("M96 78 L106 118",5,p.soft)}${L("M62 80 L88 120",5,p.soft)}
     ${L("M56 60 L88 128",5,p.bone)}
     ${L("M101 56 L108 122",1.6,p.bone)}
     ${L("M60 132 L100 134",4,p.bone)}
-    ${St("M112 40 Q120 30 128 40",p.bone,4)}`,
+    ${St("M108 40 Q120 28 132 40",p.bone,4)}
+    ${E(120,30,10,5,p.soft)}`,
   over:`${St("M28 128 A92 100 0 0 0 212 128",p.bone,6)}`,
-  anat:[[80,55,6,22,"水晶体"],[72,82,6,58,"眼球"],[74,102,6,96,"外直筋"],[96,112,6,132,"視神経"],[72,172,6,196,"側頭葉"],
-        [126,68,234,26,"篩骨洞"],[146,94,234,72,"内直筋"],[134,110,234,108,"眼窩内側壁（紙様板）"],[120,142,234,150,"蝶形骨洞"]]
+  anat:[[80,55,6,22,"水晶体"],[72,82,6,58,"眼球"],[74,102,6,96,"外直筋"],[96,110,6,132,"視神経"],[72,172,6,196,"側頭葉"],
+        [126,68,234,26,"篩骨洞"],[146,94,234,72,"内直筋"],[134,110,234,108,"眼窩内側壁（紙様板）"],[120,142,234,150,"蝶形骨洞"],[120,36,234,46,"鼻骨"]]
 };}};
 
-/* ---------- 顔面：上顎洞レベル ---------- */
 const MAXR = "M58 70 Q56 60 70 58 L100 62 Q106 64 104 76 L102 120 Q100 130 90 130 L66 128 Q56 126 56 116Z";
 TPL["face-max"] = { name:"顔面 横断（上顎洞レベル）", draw:(p,o={}) => ({
   under:`
-    ${E(120,124,94,96,p.fat)}
+    ${E(120,124,94,96,p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
     ${E(120,32,18,12,p.soft)}
     ${Pa(MAXR,p.air,`stroke="${p.bone}" stroke-width="2.5"`)}${Pa(mirrorX(MAXR),p.air,`stroke="${p.bone}" stroke-width="2.5"`)}
     <rect x="106" y="48" width="28" height="82" rx="4" fill="${p.air}"/>
@@ -431,267 +535,368 @@ TPL["face-max"] = { name:"顔面 横断（上顎洞レベル）", draw:(p,o={}) 
     ${E(120,148,16,8,p.air)}
     ${E(120,160,26,8,p.soft)}
     ${E(120,178,14,10,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
-    ${St("M52 80 Q36 110 50 140",p.bone,5)}${St("M188 80 Q204 110 190 140",p.bone,5)}
+    ${both(St,"M52 80 Q36 110 50 140",p.bone,5)}
+    ${both(Pa,"M52 66 Q62 58 70 58 L64 76 Q56 76 52 66Z",p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
     ${E(40,142,8,18,p.soft)}${E(200,142,8,18,p.soft)}
     ${E(58,150,7,12,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}${E(182,150,7,12,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
-    ${E(80,154,12,7,p.soft)}${E(160,154,12,7,p.soft)}`,
+    ${E(80,154,12,7,p.soft)}${E(160,154,12,7,p.soft)}
+    ${E(44,172,14,10,p.organ)}${E(196,172,14,10,p.organ)}
+    ${both(St,"M86 138 L96 166",p.bone,2.2)}`,
   over:"",
-  anat:[[74,94,6,40,"上顎洞"],[46,104,6,96,"頬骨弓"],[58,152,6,150,"下顎骨（関節突起）"],[40,146,6,186,"咬筋"],
-        [120,70,234,30,"鼻中隔"],[129,100,234,80,"下鼻甲介"],[124,148,234,140,"上咽頭"],[120,178,234,190,"斜台"]]
+  anat:[[74,94,6,40,"上顎洞"],[46,104,6,96,"頬骨弓"],[58,64,6,20,"頬骨"],[58,152,6,150,"下顎骨（関節突起）"],[40,146,6,186,"咬筋"],[44,174,6,214,"耳下腺"],
+        [120,70,234,30,"鼻中隔"],[129,100,234,80,"下鼻甲介"],[124,148,234,140,"上咽頭"],[94,160,234,166,"翼状突起"],[120,178,234,196,"斜台"]]
 })};
 
-/* ---------- 頸部：中咽頭レベル ---------- */
 TPL["neck"] = { name:"頸部 横断（中咽頭レベル）", draw:(p,o={}) => ({
   under:`
-    ${E(120,124,96,80,p.fat)}
+    ${E(120,124,96,80,p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
     ${St("M44 92 Q60 36 120 34 Q180 36 196 92",p.bone,7)}
-    ${E(120,72,40,22,p.soft)}
+    ${E(120,72,40,22,p.soft)}${E(120,60,22,10,p.fat,'opacity="0.5"')}
     ${E(120,108,28,17,p.soft)}
     ${E(100,106,8,12,p.organ)}${E(140,106,8,12,p.organ)}
     ${E(120,108,14,8,p.air)}
     ${E(120,134,24,7,p.soft)}
     ${E(120,125,20,2.2,p.fat)}
-    ${Ci(120,153,14,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
-    ${E(120,176,11,9,p.csf)}${E(120,176,6,5,p.cord)}
-    ${St("M106 170 Q100 192 120 200 Q140 192 134 170",p.bone,4)}
-    ${E(92,190,18,12,p.soft)}${E(148,190,18,12,p.soft)}
-    ${Ci(88,132,5,p.vessel)}${Ci(152,132,5,p.vessel)}
+    ${vert(p,120,153,14,{tp:true})}
+    ${E(92,190,18,12,p.soft)}${E(148,190,18,12,p.soft)}${St("M120 200 L120 206",p.fat,2)}
+    ${Ci(88,132,5,p.vessel)}${Ci(152,132,5,p.vessel)}${Ci(96,126,3.5,p.vessel)}${Ci(144,126,3.5,p.vessel)}
     ${Ci(74,138,7,p.vessel)}${Ci(166,138,7,p.vessel)}
-    ${E(48,140,10,18,p.soft)}${E(192,140,10,18,p.soft)}`,
+    ${E(56,108,12,14,p.organ)}${E(184,108,12,14,p.organ)}
+    ${E(48,140,10,18,p.soft)}${E(192,140,10,18,p.soft)}
+    ${E(62,150,3,4,p.soft)}${E(178,150,3,4,p.soft)}
+    ${couch(p,206)}`,
   over:"",
-  anat:[[70,60,6,22,"下顎骨"],[100,106,6,92,"口蓋扁桃"],[88,132,6,124,"内頸動脈"],[74,140,6,156,"内頸静脈"],[44,150,6,190,"胸鎖乳突筋"],
+  anat:[[70,60,6,22,"下顎骨"],[56,106,6,92,"耳下腺（深葉）"],[100,106,6,120,"口蓋扁桃"],[88,132,6,148,"内頸動脈"],[74,140,6,172,"内頸静脈"],[44,150,6,196,"胸鎖乳突筋"],
         [120,72,234,30,"舌根"],[128,108,234,84,"中咽頭（気道）"],[132,125,234,116,"咽頭後間隙"],[132,153,234,150,"頸椎椎体"],[124,176,234,184,"脊髄"]]
 })};
 
-/* ---------- 腰椎：正中矢状断 ---------- */
+/* ---------- 頸部：甲状腺レベル（新規） ---------- */
+TPL["neck-low"] = { name:"頸部 横断（甲状腺・第7頸椎レベル）", draw:(p,o={}) => {
+  const thy = p.ct ? (p.cect ? "#d2d2d2" : "#ababab") : p.organ;
+  return {
+  under:`
+    ${E(120,122,98,82,p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
+    ${both(Pa,"M70 80 Q60 92 52 120 Q50 136 58 146 Q70 134 72 112 Q74 92 82 80Z",p.soft)}
+    ${E(106,72,10,5,p.soft)}${E(134,72,10,5,p.soft)}
+    ${both(Pa,"M84 96 Q86 82 104 84 Q110 96 106 112 Q100 122 90 118 Q82 110 84 96Z",thy)}
+    ${E(120,84,14,4.5,thy)}
+    ${Ci(120,99,12,p.air,`stroke="${p.ct?"#8e8e8e":p.soft}" stroke-width="2.4"`)}
+    ${St("M110 108 Q120 112 130 108",p.soft,2)}
+    ${E(126,120,8,6,p.soft)}${Ci(126,120,1.6,p.air)}
+    ${Ci(82,114,6,p.vessel)}${Ci(158,114,6,p.vessel)}
+    ${E(70,104,8,7,p.vessel)}${E(170,104,8,7,p.vessel)}
+    ${E(110,134,5,6,p.soft)}${E(130,134,5,6,p.soft)}
+    ${vert(p,120,148,14,{tp:true})}
+    ${Ci(98,148,2.6,p.vessel)}${Ci(142,148,2.6,p.vessel)}
+    ${E(92,184,22,13,p.soft)}${E(148,184,22,13,p.soft)}
+    ${both(Pa,"M40 150 Q60 196 112 200 L112 196 Q66 190 48 150Z",p.soft)}
+    ${E(58,126,3,4,p.soft)}${E(182,126,3,4,p.soft)}${E(62,136,2.5,3.5,p.soft)}
+    ${couch(p,208)}`,
+  over:"",
+  anat:[[96,100,6,60,"甲状腺（右葉）"],[120,84,6,30,"峡部"],[82,114,6,120,"総頸動脈"],[70,104,6,96,"内頸静脈"],[56,128,6,150,"胸鎖乳突筋"],[58,126,6,176,"頸部リンパ節"],
+        [106,72,234,30,"前頸筋群"],[120,99,234,72,"気管"],[126,120,234,104,"食道"],[132,148,234,150,"第7頸椎"],[120,168,234,176,"脊髄"]]
+};}};
+
+/* ================= 脊椎 ================= */
 const LV = [10,52,94,136,178];
+const VB = y => `M64 ${y+3} Q61 ${y+16} 64 ${y+29} Q65 ${y+32} 70 ${y+32} L118 ${y+32} Q124 ${y+32} 124 ${y+28} Q121 ${y+16} 124 ${y+4} Q124 ${y} 118 ${y} L70 ${y} Q64 ${y} 64 ${y+3}Z`;
 TPL["spine-l"] = { name:"腰椎 矢状断（左が腹側）", draw:(p,o={}) => ({
   under:`
     <rect width="62" height="240" fill="${p.soft}"/>
-    <rect x="156" width="84" height="240" fill="${p.soft}"/>
-    <rect x="226" width="14" height="240" fill="${p.fat}"/>
-    ${LV.map(y=>`<rect x="64" y="${y}" width="60" height="32" rx="4" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2"/>
-      <rect x="66" y="${y+32}" width="56" height="10" fill="${p.disc}"/>${E(94,y+37,16,3.4,p.nucleus)}
-      <path d="M156 ${y+4} L176 ${y+2} L214 ${y+8} L214 ${y+26} L176 ${y+30} L156 ${y+28}Z" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.5"/>
-      ${St(`M153 ${y+30} L153 ${y+44}`,p.lig,3)}`).join("")}
-    <rect x="64" y="220" width="60" height="30" rx="4" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2"/>
+    ${St("M30 0 Q24 120 32 240",p.vessel,10,'opacity="0.6"')}
+    <rect x="154" width="86" height="240" fill="${p.soft}"/>
+    ${[40,80,120,160,200].map(y=>St(`M166 ${y} Q196 ${y+6} 222 ${y-2}`,p.fat,1.2)).join("")}
+    <rect x="222" width="18" height="240" fill="${p.fat}"/>${St("M239 0 L239 240",p.soft,1.2)}
+    ${LV.map(y=>`<rect x="65" y="${y+32}" width="58" height="10" fill="${p.disc}"/>${E(94,y+37,16,3.4,p.nucleus)}
+      ${Pa(VB(y),p.marrow,`stroke="${p.bone}" stroke-width="2.2"`)}
+      ${St(`M123 ${y+13} L117 ${y+16} L123 ${y+19}`,p.fat,1.2)}
+      <path d="M156 ${y+4} Q170 ${y+1} 182 ${y+4} L214 ${y+10} Q218 ${y+17} 214 ${y+24} L182 ${y+28} Q168 ${y+31} 156 ${y+28}Z" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.6"/>
+      ${St(`M153 ${y+30} L153 ${y+44}`,p.lig,3)}${St(`M200 ${y+26} L200 ${y+44}`,p.lig,1.4)}`).join("")}
+    <path d="M64 222 L124 220 Q128 236 122 250 L60 250 Q58 236 64 222Z" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2.2"/>
     <rect x="128" width="22" height="240" fill="${p.csf}"/>
     <rect x="150" width="4" height="240" fill="${p.fat}"/>
-    ${St("M126 0 L126 240",p.lig,1.4)}
+    ${St("M126 0 L126 240",p.lig,1.4)}${St("M63 0 L63 240",p.lig,1)}
     ${Pa("M135 0 L143 0 L141 26 Q139 32 137 26Z",p.cord)}
     ${[136,139,142].map(x=>St(`M${x} 28 L${x} 232`,p.cord,1,'opacity="0.75"')).join("")}`,
   over:"",
-  anat:[[70,26,6,26,"L1"],[70,110,6,110,"L3"],[70,194,6,194,"L5"],[70,232,6,232,"S1"],[72,173,6,160,"椎間板（L4/5）"],
+  anat:[[70,26,6,26,"L1"],[70,110,6,110,"L3"],[70,194,6,194,"L5"],[70,232,6,232,"S1"],[72,173,6,160,"椎間板（L4/5）"],[30,60,6,76,"腹部大動脈"],
         [139,18,234,14,"脊髄円錐"],[139,80,234,54,"馬尾"],[147,120,234,98,"硬膜嚢"],[200,146,234,140,"棘突起"],[153,174,234,180,"黄色靱帯"],[220,210,234,228,"傍脊柱筋"]]
 })};
 
-/* ---------- 頸椎：正中矢状断 ---------- */
 const CV = [86,112,138,164,190,216];
 TPL["spine-c"] = { name:"頸椎 矢状断（左が腹側）", draw:(p,o={}) => ({
   under:`
     <rect width="20" height="240" fill="${p.soft}"/>
     <rect x="20" y="30" width="30" height="210" fill="${p.air}"/>
+    ${St("M50 120 Q44 150 50 240",p.soft,6)}
     <rect x="50" y="20" width="20" height="220" fill="${p.soft}"/>
     <rect x="146" width="94" height="240" fill="${p.soft}"/>
-    <rect x="226" width="14" height="240" fill="${p.fat}"/>
+    ${[60,110,160,210].map(y=>St(`M156 ${y} Q190 ${y+8} 224 ${y}`,p.fat,1.2)).join("")}
+    <rect x="224" width="16" height="240" fill="${p.fat}"/>
     ${St("M30 0 Q60 18 88 22",p.bone,8)}
     ${E(80,40,6,8,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     <rect x="88" y="18" width="16" height="30" rx="7" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2"/>
-    <rect x="70" y="44" width="38" height="36" rx="3" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2"/>
-    ${CV.map(y=>`<rect x="72" y="${y-6}" width="34" height="6" fill="${p.disc}"/>${E(89,y-3,10,1.8,p.nucleus)}
-      <rect x="70" y="${y}" width="38" height="20" rx="3" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2"/>
-      <path d="M146 ${y+2} L176 ${y+6} L180 ${y+14} L146 ${y+16}Z" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.5"/>`).join("")}
-    ${Pa("M146 52 L190 58 L194 76 L146 78Z",p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
+    <path d="M70 47 Q70 44 74 44 L104 44 Q108 44 108 48 L108 76 Q108 80 104 80 L74 80 Q70 80 70 76Z" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2"/>
+    ${CV.map(y=>`<rect x="71" y="${y-6}" width="36" height="6" fill="${p.disc}"/>${E(89,y-3,10,1.8,p.nucleus)}
+      <path d="M70 ${y+2} Q69 ${y+10} 70 ${y+18} Q70 ${y+20} 73 ${y+20} L105 ${y+20} Q108 ${y+20} 108 ${y+17} Q106 ${y+10} 108 ${y+3} Q108 ${y} 105 ${y} L73 ${y} Q70 ${y} 70 ${y+2}Z" fill="${p.marrow}" stroke="${p.bone}" stroke-width="2"/>
+      <path d="M146 ${y+2} Q162 ${y+3} 176 ${y+6} L182 ${y+12} L176 ${y+15} Q160 ${y+16} 146 ${y+16}Z" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.5"/>`).join("")}
+    ${Pa("M146 52 L190 58 L196 68 L190 76 L146 78Z",p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
     ${E(160,36,9,6,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
     <rect x="112" width="30" height="240" fill="${p.csf}"/>
     ${Pa("M114 0 L140 0 L134 40 L133 240 L121 240 L120 40Z",p.cord)}
-    ${St("M110 0 L110 240",p.lig,1.2)}`,
+    ${St("M110 0 L110 240",p.lig,1.2)}${St("M144 40 L144 240",p.lig,1)}`,
   over:"",
   anat:[[96,28,6,14,"歯突起"],[80,62,6,58,"C2"],[80,122,6,122,"C4"],[80,200,6,200,"C7"],[60,96,6,90,"椎前軟部組織"],[34,160,6,166,"気道"],
-        [127,20,234,16,"延髄"],[127,100,234,96,"脊髄"],[89,135,234,136,"椎間板"],[170,170,234,176,"棘突起"]]
+        [127,20,234,16,"延髄"],[127,100,234,96,"脊髄"],[89,135,234,136,"椎間板"],[110,150,234,116,"後縦靱帯"],[170,170,234,176,"棘突起"]]
 })};
 
-/* ---------- 胸部：肺動脈・大動脈レベル（縦隔条件） ---------- */
+/* ================= 胸部 ================= */
+const CHEST_BODY = "M120 46 C176 46 226 72 230 120 C232 162 212 198 168 208 Q120 216 72 208 C28 198 8 162 10 120 C14 72 64 46 120 46Z";
+const LUNG_R_PA = "M98 64 Q70 58 46 72 Q26 92 28 128 Q32 162 56 174 Q80 182 99 172 Q106 164 104 156 Q98 146 100 136 Q96 126 90 122 Q86 114 89 106 Q84 100 80 92 Q84 78 98 64Z";
+const LUNG_L_PA = "M142 64 Q170 58 194 72 Q214 92 212 128 Q208 162 184 174 Q160 182 141 172 Q134 164 136 156 Q144 150 144 140 Q148 128 152 120 Q156 110 152 100 Q156 88 160 80 Q156 72 142 64Z";
+function chestWall(p, opt={}){
+  return `${bodyWall(p,CHEST_BODY,120,128,0.92,0.89)}
+    ${both(St,"M40 76 Q72 56 108 58",p.fat,1.6)}
+    ${both(St,"M34 172 Q58 188 86 198",p.bone,3.6)}
+    ${both(St,"M28 160 Q48 168 70 172",p.fat,1.2)}
+    ${[[26,100],[20,132],[30,164],[58,190],[48,72],[80,56]].map(([x,y])=>E(x,y,4.6,3.6,p.marrow,`stroke="${p.bone}" stroke-width="1.4"`)+E(240-x,y,4.6,3.6,p.marrow,`stroke="${p.bone}" stroke-width="1.4"`)).join("")}
+    ${E(98,194,15,9,p.soft)}${E(142,194,15,9,p.soft)}`;
+}
 TPL["chest"] = { name:"胸部 横断（肺動脈幹レベル）", draw:(p,o={}) => {
   const ao = o.aorta || p.vessel, pa = o.pa || p.vessel;
   return {
   under:`
-    ${E(120,122,112,80,p.fat)}
-    ${E(120,122,103,71,p.soft)}
-    ${E(96,190,16,9,p.soft)}${E(144,190,16,9,p.soft)}
-    ${E(68,118,38,55,p.lung)}${E(172,118,38,55,p.lung)}
-    ${lungVessels([[68,118,38,55],[172,118,38,55]],[[100,112,Math.PI],[140,112,0]],p.soft,{seed:5,width:2.2,depth:4,opacity:0.55})}
-    <rect x="111" y="54" width="18" height="9" rx="3" fill="${p.bone}"/>
-    ${Ci(120,174,15,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
-    ${St("M108 186 L104 200 M132 186 L136 200",p.bone,5)}
+    ${chestWall(p)}
+    ${Pa(LUNG_R_PA,p.lung)}${Pa(LUNG_L_PA,p.lung)}
+    ${lungVessels([LUNG_R_PA,LUNG_L_PA],[[96,116,Math.PI],[146,116,0]],p.soft,{seed:5,width:2.2,depth:4,opacity:0.55})}
+    ${St("M40 110 Q60 120 92 112",p.soft,0.6,'opacity="0.6"')}
+    <rect x="111" y="54" width="18" height="9" rx="3" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.6"/>
+    ${vert(p,120,174,15,{rib:true})}
     ${Ci(128,152,5,p.soft)}${Ci(128,152,1.6,p.air)}
-    ${Ci(88,96,8,ao)}${Ci(108,108,17,ao)}${Ci(137,99,13,pa)}${Ci(146,158,13,ao)}`,
+    ${Ci(110,158,3,p.vessel)}
+    ${E(98,126,4,3.4,p.air,`stroke="${p.soft}" stroke-width="1.4"`)}${E(144,128,4,3.4,p.air,`stroke="${p.soft}" stroke-width="1.4"`)}
+    ${Ci(88,96,8,ao)}${Ci(108,108,17,ao)}${Ci(137,99,13,pa)}${Ci(146,158,13,ao)}
+    ${couch(p,212)}`,
   over:"",
-  anat:[[88,96,6,56,"上大静脈"],[100,116,6,96,"上行大動脈"],[56,150,6,170,"右肺"],[112,180,6,216,"椎体"],
+  anat:[[88,96,6,56,"上大静脈"],[100,116,6,96,"上行大動脈"],[98,126,6,136,"右主気管支"],[56,150,6,170,"右肺"],[40,180,6,200,"肩甲骨"],[112,180,6,226,"椎体"],
         [120,58,234,24,"胸骨"],[142,92,234,58,"肺動脈幹"],[186,120,234,104,"左肺"],[128,152,234,150,"食道"],[154,164,234,196,"下行大動脈"]]
 };}};
 
-/* ---------- 胸部：心臓レベル ---------- */
+const LUNG_R_H = "M92 70 Q62 62 40 78 Q24 100 26 132 Q30 162 52 172 Q76 180 96 170 Q100 164 92 158 Q70 150 64 136 Q60 118 66 100 Q74 84 92 70Z";
+const LUNG_L_H = "M160 72 Q186 64 202 78 Q216 100 214 130 Q210 160 190 170 Q170 176 156 168 Q152 162 160 158 Q174 150 176 134 Q178 116 172 100 Q166 86 160 72Z";
 TPL["chest-heart"] = { name:"胸部 横断（心臓レベル）", draw:(p,o={}) => {
   const bp = o.blood || p.vessel;
   return {
   under:`
-    ${E(120,122,112,80,p.fat)}
-    ${E(120,122,103,71,p.soft)}
-    ${E(98,198,15,7,p.soft)}${E(142,198,15,7,p.soft)}
-    ${E(60,120,34,52,p.lung)}${E(184,120,30,50,p.lung)}
-    ${lungVessels([[60,120,34,52],[184,120,30,50]],[[78,118,Math.PI],[166,120,0]],p.soft,{seed:9,width:2,depth:4,opacity:0.5})}
-    ${Ci(120,184,15,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
-    ${Ci(150,170,12,o.aorta||p.vessel)}${Ci(128,166,5,p.soft)}${Ci(128,166,1.5,p.air)}
-    ${E(122,118,57,45,p.fat)}
-    ${E(122,118,54,42,p.soft)}
-    ${E(100,104,24,18,o.rv||bp)}${E(150,126,18,17,o.lv||bp)}
-    ${E(78,130,14,12,o.rv||bp)}${E(132,152,18,8,o.lv||bp)}`,
+    ${chestWall(p)}
+    ${Pa(LUNG_R_H,p.lung)}${Pa(LUNG_L_H,p.lung)}
+    ${lungVessels([LUNG_R_H,LUNG_L_H],[[70,124,Math.PI],[174,124,0]],p.soft,{seed:9,width:2,depth:4,opacity:0.5})}
+    <rect x="112" y="54" width="16" height="9" rx="3" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.6"/>
+    ${vert(p,120,184,15,{rib:true})}
+    ${Ci(150,170,12,o.aorta||p.vessel)}${Ci(128,166,5,p.soft)}${Ci(128,166,1.5,p.air)}${Ci(110,170,3,p.vessel)}
+    <g transform="rotate(-18 122 118)">${E(122,118,58,45,p.fat)}${E(122,118,55,42,p.soft)}</g>
+    ${E(100,104,24,18,o.rv||bp)}
+    ${E(150,126,18,17,o.lv||bp)}
+    ${E(78,130,14,12,o.rv||bp)}${E(132,152,18,8,o.lv||bp)}
+    ${St("M88 118 Q98 124 110 122",p.fat,2)}${Ci(92,120,2,o.aorta?p.vessel:p.vessel)}
+    ${St("M124 100 Q132 116 132 138",p.soft,0.8,'opacity="0.5"')}
+    ${couch(p,212)}`,
   over:"",
-  anat:[[96,100,6,50,"右心室"],[74,132,6,130,"右心房"],[66,64,6,24,"心膜（心外膜脂肪）"],[118,186,6,220,"椎体"],
+  anat:[[96,100,6,50,"右心室"],[74,132,6,130,"右心房"],[66,64,6,24,"心膜（心外膜脂肪）"],[92,120,6,104,"右冠動脈"],[118,190,6,226,"椎体"],
         [154,124,234,94,"左心室"],[128,116,234,60,"心室中隔"],[136,152,234,140,"左心房"],[128,166,234,176,"食道"],[156,172,234,206,"下行大動脈"]]
 };}};
 
-/* ---------- 胸部：肺野（気管分岐部レベル） ---------- */
-const RIBS = [[30,96],[24,130],[34,166],[62,190],[60,58],[90,48]];
+const LUNG_R_C = "M106 60 Q72 52 46 64 Q26 84 26 120 Q28 160 50 176 Q76 186 104 176 Q114 168 112 156 Q104 144 106 132 Q100 120 100 112 Q102 100 108 92 Q112 76 106 60Z";
+const LUNG_L_C = mirrorX(LUNG_R_C);
 TPL["chest-lung"] = { name:"胸部 横断（気管分岐部レベル）", draw:(p,o={}) => ({
   under:`
-    ${E(120,122,112,80,p.fat)}
-    ${E(120,122,103,71,p.soft)}
-    ${E(96,192,16,8,p.soft)}${E(144,192,16,8,p.soft)}
-    ${RIBS.map(([x,y])=>E(x,y,5,4,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)+E(240-x,y,5,4,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)).join("")}
-    ${E(70,118,44,62,p.lung)}${E(170,118,44,62,p.lung)}
+    ${chestWall(p)}
+    ${Pa(LUNG_R_C,p.lung)}${Pa(LUNG_L_C,p.lung)}
     ${St("M96 90 Q66 110 38 150",p.soft,0.8)}${St("M144 90 Q174 110 202 150",p.soft,0.8)}
-    ${lungVessels([[70,118,44,62],[170,118,44,62]],[[104,108,Math.PI],[136,110,0]],p.vessel,{seed:4,width:1.7,depth:5,opacity:0.7})}
+    ${lungVessels([LUNG_R_C,LUNG_L_C],[[104,108,Math.PI],[136,110,0]],p.vessel,{seed:4,width:1.7,depth:5,opacity:0.7})}
+    ${both(St,"M100 100 Q84 92 70 86 M98 104 Q82 112 66 124",p.soft,1.1,'opacity="0.6"')}
     ${Ci(110,86,13,p.vessel)}${Ci(136,84,12,p.vessel)}
     ${E(106,106,6,5,p.air,`stroke="${p.soft}" stroke-width="1.5"`)}${E(134,108,6,5,p.air,`stroke="${p.soft}" stroke-width="1.5"`)}
     ${Ci(146,152,12,p.vessel)}${Ci(126,146,4,p.soft)}
-    ${Ci(120,180,14,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}`,
+    ${vert(p,120,180,14,{rib:true})}
+    ${couch(p,212)}`,
   over:"",
-  anat:[[56,92,6,40,"上葉"],[66,111,6,112,"大葉間裂"],[70,160,6,196,"下葉"],[30,96,6,76,"肋骨"],
+  anat:[[56,92,6,40,"上葉"],[66,111,6,112,"大葉間裂"],[70,160,6,196,"下葉"],[26,100,6,76,"肋骨"],
         [106,106,234,36,"右主気管支"],[134,108,234,70,"左主気管支"],[186,96,234,104,"肺血管"],[152,156,234,160,"下行大動脈"],[124,184,234,212,"椎体"]]
 })};
 
-/* ---------- 腹部：肝・脾レベル ---------- */
+/* ================= 腹部・骨盤 ================= */
+const ABD_BODY = "M120 40 C182 40 230 74 230 126 C230 172 208 206 166 216 Q120 224 74 216 C32 206 10 172 10 126 C10 74 58 40 120 40Z";
 const LIVER_UP = "M28 124 Q30 72 96 62 Q138 62 150 86 Q122 110 112 150 Q84 188 44 168 Q28 148 28 124Z";
-function abdShell(p, ry=86){ return `${E(120,124,110,ry,p.fat)}${E(120,126,99,ry-11,o2(p),`stroke="${p.soft}" stroke-width="5"`)}${E(96,196,17,10,p.soft)}${E(144,196,17,10,p.soft)}${E(40,150,7,22,p.soft,'transform="rotate(25 40 150)"')}${E(200,150,7,22,p.soft,'transform="rotate(-25 200 150)"')}`; }
-function o2(p){ return p.fat; }
+function abdWall(p, {ribs=[], ql=true}={}){
+  return `${bodyWall(p,ABD_BODY,120,128,0.9,0.87,p.soft)}
+    ${Pa(ABD_BODY,p.fat,sc(120,128,0.865,0.83))}
+    ${Pa(ABD_BODY,"none",`stroke="${p.fat}" stroke-width="1" ${sc(120,128,0.885,0.853)}`)}
+    ${E(100,53,16,4.5,p.soft)}${E(140,53,16,4.5,p.soft)}${St("M120 49 L120 57",p.fat,1.6)}
+    ${both(Pa,"M84 194 Q98 188 114 194 L114 214 Q96 214 84 206Z",p.soft)}
+    ${ql ? E(80,190,8,12,p.soft)+E(160,190,8,12,p.soft) : ""}
+    ${both(St,"M26 150 Q40 188 76 206",p.soft,4)}
+    ${ribs.map(([x,y])=>E(x,y,4.4,3.4,p.marrow,`stroke="${p.bone}" stroke-width="1.3"`)+E(240-x,y,4.4,3.4,p.marrow,`stroke="${p.bone}" stroke-width="1.3"`)).join("")}`;
+}
 TPL["abd-upper"] = { name:"腹部 横断（肝・脾レベル）", draw:(p,o={}) => ({
   under:`
-    ${abdShell(p)}
-    ${E(100,52,16,4,p.soft)}${E(140,52,16,4,p.soft)}
+    ${abdWall(p,{ribs:[[22,104],[18,134],[26,164],[46,190],[36,78],[60,56]],ql:false})}
     ${Pa(LIVER_UP,p.organ)}
-    <g stroke="${p.vessel}" fill="none" stroke-linecap="round" opacity="0.45">${St("M106 150 Q90 120 70 90",p.vessel,3.2)}${St("M100 132 Q80 128 52 120",p.vessel,2.4)}${St("M110 140 Q118 110 126 82",p.vessel,2.4)}${St("M84 112 L72 116 M80 102 L66 98",p.vessel,1.4)}</g>
+    <g opacity="0.45">${St("M106 150 Q90 120 70 90",p.vessel,3.2)}${St("M100 132 Q80 128 52 120",p.vessel,2.4)}${St("M110 140 Q118 110 126 82",p.vessel,2.4)}${St("M84 112 L72 116 M80 102 L66 98",p.vessel,1.4)}</g>
     ${E(96,124,6,4,p.vessel,'opacity="0.8"')}
+    ${Pa("M104 134 Q112 128 118 136 Q114 146 106 146Z",p.organ)}
     ${St("M116 60 L120 76",p.fat,2)}
-    ${E(166,102,28,22,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}${Pa("M140 96 Q166 72 193 96 Z",p.air)}
-    ${E(194,142,13,22,p.organ)}
+    ${E(166,102,28,22,p.fluid,`stroke="${p.soft}" stroke-width="2.4"`)}${Pa("M140 96 Q166 72 193 96 Z",p.air)}
+    ${St("M146 112 Q152 106 158 114 M166 118 Q172 110 180 118 M150 122 Q160 118 170 124",p.soft,1.6,'opacity="0.8"')}
+    ${Pa("M182 122 Q206 128 208 150 Q204 168 186 164 Q194 146 182 122Z",p.organ)}
+    ${both(St,"M116 150 Q112 166 120 172",p.soft,3)}
+    ${St("M100 140 L104 148 M102 142 L98 150",p.soft,1.8)}${St("M146 146 L142 154 M144 148 L150 156",p.soft,1.8)}
     ${Ci(132,160,7,p.vessel)}${E(106,156,8,7,p.vessel)}
-    ${Ci(120,182,14,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
-    ${St("M110 192 L106 204 M130 192 L134 204",p.bone,5)}`,
+    ${vert(p,120,182,14,{rib:false})}
+    ${couch(p,226)}`,
   over:"",
-  anat:[[60,120,6,96,"肝臓"],[118,68,6,30,"肝円索"],[104,158,6,172,"下大静脈"],[118,188,6,214,"椎体"],
-        [120,52,234,24,"腹直筋"],[170,108,234,72,"胃"],[196,144,234,126,"脾臓"],[134,160,234,176,"大動脈"]]
+  anat:[[60,120,6,96,"肝臓"],[118,68,6,30,"肝円索"],[110,140,6,140,"尾状葉"],[100,144,6,172,"右副腎"],[104,158,6,200,"下大静脈"],[118,188,6,226,"椎体"],
+        [120,52,234,24,"腹直筋"],[170,108,234,72,"胃"],[196,144,234,126,"脾臓"],[146,150,234,156,"左副腎"],[134,160,234,186,"大動脈"]]
 })};
 
-/* ---------- 腹部：腎・膵レベル ---------- */
-const KID = (cx,rot,p) => `<g transform="rotate(${rot} ${cx} 154)">${E(cx,154,17,24,p.organ)}${E(cx+(rot<0?8:-8),154,6,10,p.fat)}${E(cx+(rot<0?10:-10),152,3,5,p.fluid)}</g>`;
+const KID = (cx,rot,p) => `<g transform="rotate(${rot} ${cx} 154)">${E(cx,154,22,29,"none",`stroke="${p.soft}" stroke-width="0.8" opacity="0.6"`)}${E(cx,154,17,24,p.organ)}${E(cx+(rot<0?8:-8),154,6,10,p.fat)}${E(cx+(rot<0?10:-10),152,3,5,p.fluid)}</g>`;
 TPL["abd-kidney"] = { name:"腹部 横断（腎・膵レベル）", draw:(p,o={}) => ({
   under:`
-    ${abdShell(p)}
-    ${E(100,52,16,4,p.soft)}${E(140,52,16,4,p.soft)}
+    ${abdWall(p,{ribs:[[20,128],[26,160],[44,188]]})}
     ${Pa("M28 120 Q30 80 70 72 Q92 74 96 96 Q84 120 66 128 Q40 140 28 120Z",p.organ)}
     ${E(88,94,10,13,p.fluid)}
     ${Ci(100,122,8,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}
     ${Pa("M104 112 Q130 100 160 96 Q178 94 186 104 Q176 110 158 108 Q132 112 112 124Z",p.organ)}
+    ${St("M112 116 Q140 104 176 101",p.fat,0.8,'opacity="0.6"')}
     ${Ci(107,116,2.4,p.fluid)}
     ${St("M126 112 Q150 104 178 104",p.vessel,3)}
     ${Ci(118,124,4.5,p.vessel)}${Ci(130,124,3.5,p.vessel)}
     ${Ci(130,150,8,p.vessel)}${E(108,148,9,7,p.vessel)}
+    ${both(St,"M116 142 Q112 156 118 166",p.soft,3)}
     ${KID(64,-25,p)}${KID(176,25,p)}
     ${E(100,174,9,8,p.soft)}${E(140,174,9,8,p.soft)}
-    ${Ci(200,118,10,p.air,`stroke="${p.soft}" stroke-width="2"`)}
-    ${Ci(170,132,8,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}
-    ${Ci(120,184,14,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}`,
+    ${Ci(200,118,10,p.air,`stroke="${p.soft}" stroke-width="2"`)}${Pa("M192 122 Q200 126 208 122 Q206 128 200 128 Q194 128 192 122Z",p.soft,'opacity="0.6"')}
+    ${Ci(170,132,8,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}${[[166,130],[173,134],[170,128]].map(([x,y])=>Ci(x,y,1.3,p.soft,'opacity="0.7"')).join("")}
+    ${Ci(50,108,9,p.air,`stroke="${p.soft}" stroke-width="2"`)}${[[47,105],[53,110],[48,112]].map(([x,y])=>Ci(x,y,1.8,p.soft)).join("")}
+    ${vert(p,120,184,14)}
+    ${couch(p,226)}`,
   over:"",
-  anat:[[50,100,6,70,"肝臓"],[86,92,6,40,"胆嚢"],[96,124,6,118,"十二指腸"],[60,160,6,170,"右腎"],[104,148,6,206,"下大静脈"],
+  anat:[[50,100,6,70,"肝臓"],[86,92,6,40,"胆嚢"],[96,124,6,118,"十二指腸"],[60,160,6,170,"右腎"],[104,148,6,206,"下大静脈"],[50,108,6,140,"上行結腸（肝彎曲）"],
         [150,102,234,70,"膵臓"],[130,124,234,40,"上腸間膜動脈"],[180,160,234,170,"左腎"],[132,152,234,140,"大動脈"],[142,176,234,206,"腸腰筋"]]
 })};
 
-/* ---------- 腹部：臍レベル ---------- */
 const SB_MID = [[70,90],[96,76],[150,74],[176,100],[84,120],[158,124],[126,96]];
 TPL["abd-mid"] = { name:"腹部 横断（臍レベル）", draw:(p,o={}) => ({
   under:`
-    ${abdShell(p)}
-    ${E(98,52,16,4,p.soft)}${E(142,52,16,4,p.soft)}
+    ${abdWall(p)}
     ${SB_MID.map(([x,y])=>Ci(x,y,9,p.fluid,`stroke="${p.soft}" stroke-width="2.2"`)).join("")}
+    ${[[108,112],[140,110],[104,146],[150,146],[62,152],[178,152],[112,66],[136,128]].map(([x,y])=>Ci(x,y,6,p.fluid,`stroke="${p.soft}" stroke-width="1.8"`)).join("")}
     ${Ci(42,130,14,p.air,`stroke="${p.soft}" stroke-width="2"`)}${Pa("M29 134 L55 134 Q54 144 42 144 Q30 144 29 134Z",p.fluid)}
-    ${Ci(200,134,10,p.air,`stroke="${p.soft}" stroke-width="2"`)}
+    ${[[38,124],[45,128],[40,131]].map(([x,y])=>Ci(x,y,1.8,p.soft)).join("")}
+    ${Ci(200,134,10,p.air,`stroke="${p.soft}" stroke-width="2"`)}${[[197,132],[203,136]].map(([x,y])=>Ci(x,y,1.6,p.soft)).join("")}
+    ${St("M120 160 Q118 140 124 132 M120 140 Q132 126 146 118 M120 142 Q104 130 94 124",p.vessel,1.2,'opacity="0.55"')}
     ${Ci(124,132,2.5,p.vessel)}${Ci(114,132,3,p.vessel)}
     ${Ci(132,160,7,p.vessel)}${Ci(106,160,8,p.vessel)}
     ${E(92,176,10,9,p.soft)}${E(148,176,10,9,p.soft)}
-    ${Ci(120,184,14,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
-    ${St("M110 194 L106 206 M130 194 L134 206",p.bone,5)}`,
+    ${vert(p,120,184,14)}
+    ${couch(p,226)}`,
   over:"",
-  anat:[[36,126,6,96,"上行結腸"],[70,90,6,56,"小腸"],[104,160,6,200,"下大静脈"],[90,180,6,222,"腸腰筋"],
-        [98,52,234,24,"腹直筋"],[119,132,234,116,"腸間膜血管"],[204,134,234,150,"下行結腸"],[134,160,234,186,"大動脈"]]
+  anat:[[36,126,6,96,"上行結腸"],[70,90,6,56,"小腸"],[104,160,6,200,"下大静脈"],[90,180,6,222,"腸腰筋"],[80,190,6,160,"腰方形筋"],
+        [98,52,234,24,"腹直筋"],[119,132,234,116,"腸間膜血管"],[204,134,234,150,"下行結腸"],[134,160,234,186,"大動脈"],[214,120,234,90,"腹斜筋群"]]
 })};
 
-/* ---------- 下腹部：回盲部レベル ---------- */
 const ILIAC = "M26 150 Q30 110 56 100 Q66 120 60 150 Q50 170 30 172Z";
 TPL["abd-low"] = { name:"下腹部 横断（回盲部・腸骨レベル）", draw:(p,o={}) => ({
   under:`
-    ${E(120,126,108,82,p.fat)}${E(120,128,97,71,p.fat,`stroke="${p.soft}" stroke-width="5"`)}
+    ${E(120,128,110,84,p.fat,`stroke="${p.soft}" stroke-width="1.4"`)}${E(120,130,98,72,p.fat,`stroke="${p.soft}" stroke-width="5"`)}
     ${E(100,54,16,4,p.soft)}${E(140,54,16,4,p.soft)}
+    ${both(Pa,"M14 150 Q14 118 30 104 Q22 140 30 176 Q20 170 14 150Z",p.soft)}
     ${Pa(ILIAC,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}${Pa(mirrorX(ILIAC),p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
     ${E(70,140,9,18,p.soft)}${E(170,140,9,18,p.soft)}
     ${E(88,154,9,10,p.soft)}${E(152,154,9,10,p.soft)}
     ${E(98,202,14,7,p.soft)}${E(142,202,14,7,p.soft)}
-    ${E(120,188,22,12,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
+    ${E(120,188,22,12,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}${both(St,"M98 186 L64 166",p.ct?"#3a3a3a":p.cart,1.4)}
     ${Ci(98,128,4,p.vessel)}${Ci(106,134,5,p.vessel)}${Ci(142,128,4,p.vessel)}${Ci(134,134,5,p.vessel)}
     ${Ci(60,104,17,p.air,`stroke="${p.soft}" stroke-width="2.2"`)}${Pa("M44 110 L76 110 Q74 121 60 121 Q46 121 44 110Z",p.fluid)}
+    ${[[54,98],[62,102],[66,96]].map(([x,y])=>Ci(x,y,2,p.soft)).join("")}
     ${Ci(88,106,7,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}
     <g transform="rotate(-25 78 132)">${E(78,132,3.2,10,p.air,`stroke="${p.soft}" stroke-width="1.6"`)}</g>
-    ${Ci(168,112,13,p.air,`stroke="${p.soft}" stroke-width="2"`)}
-    ${Ci(120,88,9,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}${Ci(144,74,9,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}${Ci(98,74,9,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}`,
+    ${Ci(168,112,13,p.air,`stroke="${p.soft}" stroke-width="2"`)}${[[164,108],[172,114]].map(([x,y])=>Ci(x,y,1.8,p.soft)).join("")}
+    ${Ci(120,88,9,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}${Ci(144,74,9,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}${Ci(98,74,9,p.fluid,`stroke="${p.soft}" stroke-width="2"`)}
+    ${Ci(126,112,6,p.fluid,`stroke="${p.soft}" stroke-width="1.6"`)}${Ci(148,96,6,p.fluid,`stroke="${p.soft}" stroke-width="1.6"`)}
+    ${couch(p,216)}`,
   over:"",
-  anat:[[50,96,6,56,"盲腸"],[86,104,6,90,"回腸末端"],[76,138,6,130,"虫垂"],[40,150,6,170,"腸骨"],[90,160,6,206,"腸腰筋"],
-        [176,106,234,74,"S状結腸"],[140,130,234,120,"外腸骨動静脈"],[120,190,234,210,"仙骨"]]
+  anat:[[50,96,6,56,"盲腸"],[86,104,6,90,"回腸末端"],[76,138,6,130,"虫垂"],[40,150,6,170,"腸骨"],[90,160,6,206,"腸腰筋"],[18,140,6,190,"中殿筋"],
+        [176,106,234,74,"S状結腸"],[140,130,234,120,"外腸骨動静脈"],[100,184,234,170,"仙腸関節"],[120,190,234,210,"仙骨"]]
 })};
 
-/* ---------- 骨盤：寛骨臼レベル（女性） ---------- */
 const ACET = "M48 118 Q78 108 88 140 Q84 166 58 166";
 TPL["pelvis"] = { name:"骨盤 横断（寛骨臼レベル）", draw:(p,o={}) => ({
   under:`
-    ${E(120,128,106,80,p.fat)}
-    ${E(66,186,34,16,p.soft)}${E(174,186,34,16,p.soft)}
+    ${E(120,128,106,80,p.fat,`stroke="${p.soft}" stroke-width="1.4"`)}
+    ${E(66,186,34,16,p.soft)}${E(174,186,34,16,p.soft)}${both(St,"M38 176 Q60 168 92 178",p.fat,1.2)}
+    ${both(Pa,"M24 120 Q20 150 34 170 Q40 150 36 124Z",p.soft)}
     ${E(90,110,10,7,p.soft)}${E(150,110,10,7,p.soft)}
+    ${E(74,96,9,7,p.soft)}${E(166,96,9,7,p.soft)}
     ${E(96,150,6,16,p.soft)}${E(144,150,6,16,p.soft)}
     ${Ci(64,140,20,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}${Ci(176,140,20,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
+    ${both(St,"M58 132 Q64 130 70 134",p.ct?"#cfcfcf":p.bone,1,'opacity="0.6"')}
     ${St(ACET,p.bone,5)}${St(mirrorX(ACET),p.bone,5)}
+    ${both(Pa,"M80 150 Q92 170 86 182 L76 178 Q80 166 72 158Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${Ci(86,94,4,p.vessel)}${Ci(96,96,5,p.vessel)}${Ci(154,94,4,p.vessel)}${Ci(144,96,5,p.vessel)}
     ${E(120,104,28,20,p.fluid,`stroke="${p.soft}" stroke-width="1.5"`)}
     ${E(120,136,16,10,p.organ)}
     ${E(100,132,6,5,p.organ)}${E(140,132,6,5,p.organ)}
     ${Ci(120,162,10,p.air,`stroke="${p.soft}" stroke-width="2.5"`)}
-    ${E(120,194,6,5,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}`,
+    ${E(120,194,6,5,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
+    ${couch(p,212)}`,
   over:"",
-  anat:[[56,140,6,140,"大腿骨頭"],[80,116,6,100,"寛骨臼"],[86,94,6,64,"大腿動静脈"],[64,190,6,214,"大殿筋"],[98,152,6,174,"内閉鎖筋"],
-        [130,104,234,60,"膀胱"],[150,110,234,94,"恥骨筋"],[124,136,234,128,"子宮"],[140,132,234,156,"卵巣"],[126,164,234,190,"直腸"]]
+  anat:[[56,140,6,140,"大腿骨頭"],[80,116,6,100,"寛骨臼"],[86,94,6,64,"大腿動静脈"],[74,96,6,40,"腸腰筋"],[64,190,6,214,"大殿筋"],[98,152,6,174,"内閉鎖筋"],
+        [130,104,234,60,"膀胱"],[150,110,234,94,"恥骨筋"],[124,136,234,128,"子宮"],[140,132,234,156,"卵巣"],[126,164,234,190,"直腸"],[84,172,234,214,"坐骨"]]
 })};
 
-/* ---------- 骨盤・股関節：冠状断 ---------- */
+/* ---------- 男性骨盤：前立腺レベル（新規） ---------- */
+TPL["pelvis-m"] = { name:"男性骨盤 横断（前立腺レベル）", draw:(p,o={}) => {
+  const t2 = p.m==="T2";
+  const pz = t2 ? "#bdbdbd" : (p.m==="DWI" ? "#444" : p.organ);
+  const tz = t2 ? "#6e6e6e" : p.organ;
+  return {
+  under:`
+    ${E(120,130,104,80,p.fat,`stroke="${p.soft}" stroke-width="1.4"`)}
+    ${E(66,188,34,16,p.soft)}${E(174,188,34,16,p.soft)}
+    ${both(Pa,"M104 64 Q96 66 94 76 Q98 86 110 84 Q116 76 112 66Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
+    ${St("M118 70 L118 84 M122 70 L122 84",p.cart,1.2)}
+    ${E(100,54,6,4,p.soft)}${E(140,54,6,4,p.soft)}
+    ${both(Pa,"M40 104 Q30 124 40 146 Q60 152 66 128 Q64 108 52 100Z",p.marrow,`stroke="${p.bone}" stroke-width="2.2"`)}
+    ${E(30,126,9,16,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}${E(210,126,9,16,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
+    ${E(78,94,10,8,p.soft)}${E(162,94,10,8,p.soft)}
+    ${E(86,132,8,24,p.soft)}${E(154,132,8,24,p.soft)}
+    ${E(78,168,11,12,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}${E(162,168,11,12,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
+    ${both(St,"M100 146 Q104 164 112 178",p.soft,3)}
+    ${E(120,124,19,16,pz)}
+    ${E(120,119,12,10,tz)}
+    ${St("M101 128 Q120 136 139 128",p.soft,0.8,'opacity="0.6"')}
+    ${Ci(120,116,1.6,p.ct?p.soft:"#2a2a2a")}
+    ${Ci(103,138,2.2,p.vessel)}${Ci(137,138,2.2,p.vessel)}
+    ${Ci(120,160,11,p.ct?p.soft:p.soft,`stroke="${p.soft}" stroke-width="3"`)}${Ci(120,160,4,p.air)}
+    ${E(120,198,6,5,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
+    ${couch(p,214)}`,
+  over:"",
+  anat:[[104,74,6,40,"恥骨結合"],[78,94,6,80,"恥骨筋"],[86,132,6,120,"内閉鎖筋"],[48,124,6,156,"大腿骨頸部"],[78,168,6,190,"坐骨結節"],[100,54,6,20,"精索"],
+        [120,119,234,70,"移行域（前立腺）"],[132,134,234,104,"辺縁域（前立腺）"],[106,160,234,140,"肛門挙筋"],[120,160,234,176,"直腸"],[174,188,234,214,"大殿筋"]]
+};}};
+
 const ILC = "M40 30 Q70 14 100 40 Q104 70 92 92 L64 96 Q44 70 40 30Z";
 const NECK = "M76 120 L88 126 L66 150 L54 140Z";
-TPL["hip-cor"] = { name:"骨盤・股関節 冠状断", draw:(p,o={}) => {
-  const both = f => f("")+f("m");
-  return {
+TPL["hip-cor"] = { name:"骨盤・股関節 冠状断", draw:(p,o={}) => ({
   under:`
     <rect width="240" height="240" fill="${p.fat}"/>
     <rect x="22" y="146" width="70" height="94" fill="${p.soft}"/><rect x="148" y="146" width="70" height="94" fill="${p.soft}"/>
-    ${E(54,70,22,34,p.soft)}${E(186,70,22,34,p.soft)}
+    ${both(St,"M30 170 L86 170 M28 200 L88 204",p.fat,1.1)}
+    ${E(54,70,22,34,p.soft)}${E(186,70,22,34,p.soft)}${E(40,104,12,24,p.soft)}${E(200,104,12,24,p.soft)}
     ${Pa(ILC,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}${Pa(mirrorX(ILC),p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
     ${Pa("M100 30 L140 30 L134 80 L106 80Z",p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
+    ${both(St,"M100 34 L94 70",p.ct?"#3a3a3a":p.cart,1.4)}
     ${E(120,124,15,16,p.fluid)}
     ${St("M96 124 Q110 140 117 150",p.bone,6)}${St("M144 124 Q130 140 123 150",p.bone,6)}
     ${St("M64 98 Q82 84 100 98",p.bone,4)}${St("M176 98 Q158 84 140 98",p.bone,4)}
@@ -700,73 +905,138 @@ TPL["hip-cor"] = { name:"骨盤・股関節 冠状断", draw:(p,o={}) => {
     ${Pa(NECK,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}${Pa(mirrorX(NECK),p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${E(48,140,10,12,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}${E(192,140,10,12,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${E(72,162,5,6,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}${E(168,162,5,6,p.marrow,`stroke="${p.bone}" stroke-width="1.5"`)}
-    ${Ci(82,110,16,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}${Ci(158,110,16,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}`,
+    ${Ci(82,110,16,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}${Ci(158,110,16,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
+    ${both(St,"M70 112 Q76 128 66 140",p.ct?"#e0e0e0":p.bone,0.9,'opacity="0.5"')}`,
   over:"",
-  anat:[[60,40,6,20,"腸骨"],[82,92,6,72,"寛骨臼（臼蓋）"],[82,110,6,106,"大腿骨頭"],[68,136,6,134,"大腿骨頸部"],[42,140,6,166,"大転子"],[72,164,6,196,"小転子"],
-        [120,50,234,30,"仙骨"],[120,124,234,104,"膀胱"],[120,150,234,160,"恥骨結合"]]
-};}};
+  anat:[[60,40,6,20,"腸骨"],[82,92,6,72,"寛骨臼（臼蓋）"],[82,110,6,106,"大腿骨頭"],[68,136,6,134,"大腿骨頸部"],[42,140,6,166,"大転子"],[72,164,6,196,"小転子"],[40,104,6,226,"中殿筋"],
+        [120,50,234,30,"仙骨"],[98,52,234,60,"仙腸関節"],[120,124,234,104,"膀胱"],[120,150,234,160,"恥骨結合"]]
+})};
 
-/* ---------- 膝：矢状断 ---------- */
+/* ================= 四肢 ================= */
 TPL["knee-sag"] = { name:"膝 矢状断（左が前方）", draw:(p,o={}) => ({
   under:`
     <rect width="240" height="240" fill="${p.fat}"/>
+    ${St("M56 0 Q44 120 64 240",p.soft,1.2)}
     ${Pa("M158 0 L240 0 L240 240 L160 240 Q166 170 166 130Z",p.soft)}
-    ${St("M184 0 Q178 120 176 240",p.vessel,5)}
+    ${St("M196 80 Q206 150 204 240",p.fat,1.4)}${St("M170 0 Q176 40 172 100",p.fat,1.2)}
+    ${St("M184 0 Q178 120 176 240",p.vessel,5)}${St("M192 0 Q186 120 184 240",p.vessel,3,'opacity="0.7"')}
     ${St("M86 0 L72 78",p.lig,6)}
-    ${St("M86 34 Q98 58 92 78",p.fluid,3)}
+    ${Pa("M88 30 Q104 50 98 78 Q94 84 90 80 Q94 58 84 36Z",p.fluid)}
     ${Pa("M104 0 L148 0 L150 76 Q166 92 160 116 Q150 138 124 138 Q100 136 94 114 Q92 96 104 80Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
+    ${St("M108 4 L110 70 M140 4 L142 70",p.bone,0.8,'opacity="0.4"')}
     ${St("M96 116 Q104 136 124 138 Q150 138 160 118",p.cart,3)}
     ${Pa("M90 146 L168 146 Q170 152 164 160 L156 240 L104 240 L96 178 Q86 166 90 146Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
+    ${St("M100 170 Q130 166 160 168",p.bone,0.8,'opacity="0.4"')}
     ${St("M92 145 L166 145",p.cart,3)}
     <g transform="rotate(-8 70 98)">${E(70,98,11,22,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}</g>
     ${St("M80 84 Q84 98 80 112",p.cart,2.5)}
     ${St("M70 120 L96 178",p.lig,5)}
     ${St("M142 104 L110 145",p.lig,5)}
     ${St("M150 156 Q160 120 116 106",p.lig,6)}
+    ${St("M160 120 Q168 132 168 146",p.lig,1.4)}
     ${Pa("M150 140 L170 144 L166 150 L150 148Z",p.lig)}${Pa("M92 142 L106 144 L104 148 L94 148Z",p.lig)}`,
   over:"",
-  anat:[[78,30,6,20,"大腿四頭筋腱"],[66,96,6,80,"膝蓋骨"],[84,150,6,140,"膝蓋腱"],[92,134,6,110,"膝蓋下脂肪体"],[120,200,6,210,"脛骨"],
-        [126,40,234,20,"大腿骨"],[126,126,234,78,"前十字靱帯"],[156,132,234,108,"後十字靱帯"],[162,146,234,150,"半月板（後角）"],[178,190,234,196,"膝窩動脈"]]
+  anat:[[78,30,6,20,"大腿四頭筋腱"],[94,56,6,52,"膝蓋上嚢"],[66,96,6,80,"膝蓋骨"],[84,150,6,140,"膝蓋腱"],[92,134,6,110,"膝蓋下脂肪体"],[120,200,6,210,"脛骨"],
+        [126,40,234,20,"大腿骨"],[126,126,234,78,"前十字靱帯"],[156,132,234,108,"後十字靱帯"],[162,146,234,150,"半月板（後角）"],[200,170,234,176,"腓腹筋"],[178,190,234,214,"膝窩動脈"]]
 })};
 
-/* ---------- 肩：斜冠状断 ---------- */
 TPL["shoulder-cor"] = { name:"肩 斜冠状断（右肩、右が外側）", draw:(p,o={}) => ({
   under:`
     <rect width="240" height="240" fill="${p.fat}"/>
     ${Pa("M150 40 Q226 60 218 200 L198 200 Q204 86 150 60Z",p.soft)}
+    ${St("M160 60 Q210 80 208 190",p.fat,1)}
     <g transform="rotate(8 70 86)">${E(70,86,46,14,p.soft)}</g>
+    ${E(60,190,40,24,p.soft)}${St("M30 176 Q60 170 92 182",p.fat,1)}
     ${E(78,58,32,8,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${Pa("M118 68 L204 72 L204 84 L122 82Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${St("M124 90 L196 92",p.fat,2)}
     ${Pa("M150 166 L186 166 L186 240 L150 240Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${Ci(150,150,36,p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
+    ${St("M128 176 Q150 168 176 178",p.bone,0.8,'opacity="0.45"')}
     ${E(180,124,8,6,p.marrow)}
     ${St("M116 132 Q114 150 116 168",p.cart,3)}
     ${Pa("M106 120 Q112 150 106 180 L92 180 L92 120Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${Pa("M106 118 L116 124 L106 128Z",p.lig)}${Pa("M106 172 L116 176 L106 182Z",p.lig)}
-    ${St("M108 98 Q150 96 182 120",p.lig,6)}`,
+    ${St("M108 98 Q150 96 182 120",p.lig,6)}
+    ${St("M118 186 Q140 200 160 196",p.lig,2,'opacity="0.8"')}`,
   over:"",
-  anat:[[60,56,6,24,"鎖骨"],[60,88,6,72,"棘上筋"],[98,150,6,150,"関節窩"],[110,124,6,116,"関節唇"],
+  anat:[[60,56,6,24,"鎖骨"],[60,88,6,72,"棘上筋"],[98,150,6,150,"関節窩"],[110,124,6,116,"関節唇"],[130,192,6,214,"下関節上腕靱帯"],
         [160,70,234,40,"肩峰"],[150,100,234,76,"棘上筋腱"],[184,124,234,116,"大結節"],[146,160,234,166,"上腕骨頭"],[210,170,234,210,"三角筋"]]
 })};
 
-/* ---------- 描画 ---------- */
+/* ---------- 手関節：冠状断（新規） ---------- */
+const BN = (p,d,w=1.8) => Pa(d,p.marrow,`stroke="${p.bone}" stroke-width="${w}"`);
+TPL["wrist-cor"] = { name:"手関節 冠状断（左が橈側・上が指先）", draw:(p,o={}) => ({
+  under:`
+    <rect width="240" height="240" fill="#000"/>
+    ${Pa("M26 0 L214 0 Q206 120 196 240 L44 240 Q36 120 26 0Z",p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
+    ${Pa("M32 0 L60 0 Q50 60 46 120 L38 110 Q36 60 32 0Z",p.soft)}
+    ${Pa("M176 0 L206 0 Q200 80 190 140 Q180 100 176 0Z",p.soft)}
+    ${St("M60 150 L60 240 M80 150 L80 240",p.lig,2,'opacity="0.6"')}
+    ${BN(p,"M44 240 L44 168 Q40 150 46 138 Q74 142 114 150 L118 160 L116 240Z",2.4)}
+    ${St("M52 200 L108 200",p.bone,0.8,'opacity="0.3"')}
+    ${BN(p,"M128 240 L128 170 Q130 158 142 156 Q152 156 156 164 L158 148 Q163 146 164 158 L162 240Z",2.4)}
+    ${Pa("M126 156 L158 148 L152 138 L130 144Z",p.lig)}
+    ${BN(p,"M46 132 Q44 124 52 118 L80 100 Q92 96 94 106 Q94 116 86 122 L62 138 Q50 142 46 132Z")}
+    ${BN(p,"M92 132 Q90 118 102 116 Q116 116 118 128 Q118 142 104 144 Q94 142 92 132Z")}
+    ${BN(p,"M126 128 Q128 116 140 116 Q152 118 152 128 Q150 140 138 140 Q128 138 126 128Z")}
+    ${E(150,140,6,5,p.marrow,`stroke="${p.bone}" stroke-width="1.4" opacity="0.7"`)}
+    ${BN(p,"M40 96 Q40 84 52 82 Q64 84 64 96 Q62 106 52 108 Q42 106 40 96Z")}
+    ${BN(p,"M68 92 Q68 82 78 80 Q88 82 88 92 Q86 102 78 102 Q68 100 68 92Z")}
+    ${BN(p,"M92 82 Q92 72 104 72 Q116 74 116 84 L116 104 Q114 114 104 114 Q94 112 92 102Z")}
+    ${BN(p,"M120 80 Q122 72 134 72 Q148 74 150 86 Q150 102 140 108 Q126 110 122 100Z")}
+    ${BN(p,"M30 60 Q28 40 36 20 L48 22 Q46 44 50 66 Q46 78 38 78 Q30 74 30 60Z")}
+    ${[[70,0,86,66],[96,0,112,64],[124,0,138,64],[148,0,160,70]].map(([x1,y1,x2,y2])=>BN(p,`M${x1} ${y1} L${x2} ${y1} L${x2} ${y2-6} Q${(x1+x2)/2} ${y2+2} ${x1} ${y2-6}Z`)).join("")}
+    ${St("M48 138 Q80 146 116 152",p.cart,1.4)}${St("M92 116 Q104 112 118 120",p.cart,1)}`,
+  over:"",
+  anat:[[66,124,6,150,"舟状骨"],[38,64,6,40,"第1中手骨"],[52,96,6,96,"大菱形骨"],[78,92,6,72,"小菱形骨"],[80,200,6,214,"橈骨"],
+        [104,128,234,150,"月状骨"],[104,92,234,40,"有頭骨"],[136,90,234,72,"有鉤骨"],[140,128,234,120,"三角骨"],[144,148,234,176,"TFCC"],[146,200,234,214,"尺骨"]]
+})};
+
+/* ---------- 足関節：矢状断（新規） ---------- */
+TPL["ankle-sag"] = { name:"足関節 矢状断（左が前方）", draw:(p,o={}) => ({
+  under:`
+    <rect width="240" height="240" fill="#000"/>
+    ${Pa("M66 0 L198 0 Q204 80 214 150 Q228 178 216 204 Q180 216 120 214 Q60 212 18 206 Q4 196 10 182 Q40 170 66 160 Q78 120 66 0Z",p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
+    ${Pa("M150 0 L196 0 Q184 50 172 90 Q160 70 150 0Z",p.soft)}
+    ${E(160,70,10,40,p.soft)}
+    ${St("M80 0 Q74 80 68 150",p.lig,3)}
+    ${St("M184 0 Q188 120 198 168",p.lig,9)}
+    ${St("M162 100 Q166 140 150 160",p.lig,3)}
+    ${BN(p,"M92 0 L142 0 L144 104 Q132 112 118 110 Q100 110 92 102Z",2.4)}
+    ${St("M100 60 Q118 56 136 60",p.bone,0.8,'opacity="0.35"')}
+    ${St("M94 106 Q118 116 144 106",p.cart,1.6)}
+    ${BN(p,"M96 112 Q118 100 144 112 Q152 128 142 140 L128 146 Q106 150 90 140 Q84 126 96 112Z")}
+    ${BN(p,"M66 140 Q68 128 82 130 Q94 134 92 146 Q86 154 74 152 Q66 150 66 140Z")}
+    ${BN(p,"M44 150 Q46 140 56 140 Q64 142 64 152 Q62 160 54 160 Q44 158 44 150Z")}
+    ${BN(p,"M18 168 Q22 158 34 156 L44 160 Q44 172 34 176 L20 178Z")}
+    ${BN(p,"M120 150 Q150 146 180 150 Q200 156 204 176 Q200 196 180 198 L120 196 Q104 190 106 170 Q108 156 120 150Z",2.2)}
+    ${St("M124 152 Q130 156 140 150",p.cart,1.2)}
+    ${Pa("M188 158 L196 166 L190 170Z",p.fluid)}
+    ${St("M176 200 Q100 204 30 192",p.lig,2)}
+    ${Pa("M40 196 Q100 208 170 204 L170 210 Q100 214 40 202Z",p.soft)}`,
+  over:"",
+  anat:[[80,40,6,20,"前脛骨筋腱"],[116,60,6,72,"脛骨"],[118,108,6,100,"距腿関節"],[80,142,6,130,"距骨頭"],[54,150,6,170,"舟状骨"],[100,206,6,226,"足底腱膜"],
+        [160,70,234,40,"長母趾屈筋"],[176,110,234,96,"Kager脂肪体"],[190,120,234,140,"アキレス腱"],[120,126,234,118,"距骨滑車"],[160,176,234,190,"踵骨"]]
+})};
+
+/* ================= 描画 ================= */
 function fillKeys(s, p){ return (s||"").replace(/\{(\w+)\}/g, (m,k) => p[k] || m); }
 function annSvg(a, cls){
   if (typeof a === "string") return `<g class="${cls}"><path class="ol" stroke-dasharray="3 2" d="${a}"/></g>`;
   const [x,y,tx,ty,t] = a;
-  /* ラベルは常に画像の内側へ向かって伸ばす（右半分は右寄せ、左半分は左寄せ） */
   const anc = tx > 120 ? "end" : (tx < 120 ? "start" : "middle");
   return `<g class="${cls}"><circle class="dot" cx="${x}" cy="${y}" r="2.4"/><line x1="${x}" y1="${y}" x2="${tx}" y2="${ty}"/><text x="${tx}" y="${ty-3}" text-anchor="${anc}">${t}</text></g>`;
 }
+function palFor(m){ const p = {...PAL[m]}; p.m = m; p.ct = m.startsWith("CT"); p.cect = m==="CTC"; return p; }
 /* view: {tpl, m, les, ann, o}  opts: {hl: 解剖クイズで強調する index} */
 function renderView(view, opts={}){
-  const p = {...PAL[view.m] };
+  const p = palFor(view.m);
   const t = TPL[view.tpl].draw(p, view.o||{});
   const anat = opts.hl != null
     ? `<g class="quizmark"><circle cx="${t.anat[opts.hl][0]}" cy="${t.anat[opts.hl][1]}" r="7"/><circle cx="${t.anat[opts.hl][0]}" cy="${t.anat[opts.hl][1]}" r="2"/></g>`
     : t.anat.map(a => annSvg(a,"anat")).join("");
-  const id = ++CLIP, mr = !view.m.startsWith("CT"), amp = mr ? 0.10 : 0.13;
+  const id = ++CLIP, mr = !p.ct, amp = mr ? 0.10 : 0.13;
   const defs = `<defs><filter id="fx${id}" x="0" y="0" width="240" height="240" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
     <feGaussianBlur in="SourceGraphic" stdDeviation="${mr?0.75:0.55}" result="b"/>
     <feTurbulence type="fractalNoise" baseFrequency="${mr?0.7:0.95}" numOctaves="2" seed="${id%89}" result="t"/>
@@ -776,7 +1046,7 @@ function renderView(view, opts={}){
   const body = `<rect width="240" height="240" fill="#000"/>${t.under}${fillKeys(typeof view.les==="function"?view.les(p):view.les,p)}${t.over}`;
   return `<svg class="scan" viewBox="0 0 240 240" role="img" aria-label="${TPL[view.tpl].name}の模式図">${defs}<g filter="url(#fx${id})">${body}</g>${mr?`<rect width="240" height="240" fill="url(#vg${id})"/>`:""}${anat}${(view.ann||[]).map(a=>annSvg(a,"ann")).join("")}</svg>`;
 }
-function anatOf(tplName){ return TPL[tplName].draw(PAL.CT,{}).anat; }
+function anatOf(tplName){ return TPL[tplName].draw(palFor("CT"),{}).anat; }
 
 </script>
 <script>/* data-core.js */
@@ -794,11 +1064,11 @@ const SEV = {crit:"超緊急", urg:"緊急", rout:"待機的"};
 /* 症状の語彙（症状検索で使う） */
 const SYMPTOM_GROUPS = [
   ["頭・神経", ["頭痛","意識障害","片麻痺・脱力","言語障害","しびれ","けいれん","めまい・ふらつき","視覚異常・複視","異常行動・記憶障害","頭部外傷"]],
-  ["顔・頸部", ["顔面痛・鼻閉","眼周囲の腫れ","咽頭痛","嚥下困難・流涎","開口障害","頸部痛"]],
+  ["顔・頸部", ["顔面痛・鼻閉","眼周囲の腫れ","眼の痛み","咽頭痛","嚥下困難・流涎","開口障害","頸部痛","頸部のしこり・腫れ","耳の痛み・耳後部の腫れ","顔面外傷"]],
   ["胸", ["胸痛","背部痛","呼吸困難","咳・痰","喀血","失神","胸部外傷"]],
-  ["腹・骨盤", ["腹痛（上腹部）","腹痛（右上腹部）","腹痛（右下腹部）","腹痛（左下腹部）","腹痛（下腹部）","腹痛（腹部全体）","側腹部痛","腹部膨満","嘔吐・嘔気","下痢","血便・下血","黄疸","血尿","腹部外傷","鼠径部・大腿内側の痛み","不正性器出血・月経異常"]],
-  ["背中・腰・四肢", ["腰痛","下肢のしびれ・痛み","歩行障害","排尿・排便障害","四肢麻痺","転倒","股関節痛","膝の痛み・腫れ","肩の痛み","高エネルギー外傷"]],
-  ["全身・背景", ["発熱","ショック・血圧低下","体重減少","無症状（偶然発見）","妊娠の可能性","皮膚の発赤・腫脹","高血圧","免疫低下・糖尿病","抗凝固薬の内服","高齢者"]]
+  ["腹・骨盤", ["腹痛（上腹部）","腹痛（右上腹部）","腹痛（右下腹部）","腹痛（左下腹部）","腹痛（下腹部）","腹痛（腹部全体）","側腹部痛","腹部膨満","嘔吐・嘔気","下痢","血便・下血","黄疸","血尿","排尿時痛・頻尿","腹部外傷","鼠径部・大腿内側の痛み","不正性器出血・月経異常"]],
+  ["背中・腰・四肢", ["腰痛","下肢のしびれ・痛み","歩行障害","排尿・排便障害","四肢麻痺","転倒","股関節痛","膝の痛み・腫れ","肩の痛み","手関節の痛み","足関節・踵の痛み","関節の腫れ・熱感","高エネルギー外傷"]],
+  ["全身・背景", ["発熱","ショック・血圧低下","体重減少","無症状（偶然発見）","妊娠の可能性","皮膚の発赤・腫脹","高血圧","免疫低下・糖尿病","抗凝固薬の内服","高齢者","倦怠感","癌の既往","喫煙歴","飲酒歴","腎不全・透析","心房細動・心疾患"]]
 ];
 
 </script>
@@ -2281,6 +2551,1557 @@ addV("ovarian-torsion",{tpl:"pelvis",m:"T2",wl:"T2強調像",cap:"腫大した�
   ann:[[94,128,6,100,"浮腫状に腫大した卵巣"],[110,138,6,170,"ねじれた茎"]]});
 
 </script>
+<script>/* data-v05-a.js */
+/* v0.5 追加症例（1）頭部・頭頸部・脊椎
+   QQ(問題, 正解, [誤答3], 解説) で撮像ポイント問題、RR(問題, 正解, 解説, [誤答3]) で緊急所見問題を作る。 */
+const V5_URG = ["撮影をすべて終えてから報告書にまとめて伝える","よくある所見なので特に伝えない","患者さんに疑われる病名を説明する"];
+const V5_ROUT = ["救急対応として、ただちに担当医へ電話で呼び出す","技師の判断で追加の造影検査を行う","患者さんに病名と治療方針を説明する"];
+const V5_NOW = "所見として直ちに医師へ伝え、撮影中も患者の状態を観察する";
+const QQ = (q,ok,wr,exp) => ({q, opts:[ok,...wr], a:0, exp});
+const RR = (q,ok,exp,wr) => ({q, opts:[ok,...(wr||V5_URG)], a:0, exp});
+const RR_ROUT = (q,exp) => RR(q,"通常の読影依頼の流れで報告する",exp,V5_ROUT);
+const dotsF = (arr,r,f) => arr.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`).join("");
+const GP_R = "M88 107 Q84 120 89 134 Q95 120 88 107Z", PUT_R = "M82 98 Q71 118 82 141 Q90 120 82 98Z";
+
+/* ================= 頭部 ================= */
+C({id:"basilar-occlusion", name:"脳底動脈閉塞症", reg:"頭部", sev:"crit", alias:"脳底動脈 後方循環 椎骨脳底動脈 意識障害",
+  keys:["意識障害","めまい・ふらつき","四肢麻痺","視覚異常・複視","言語障害","嘔吐・嘔気","心房細動・心疾患"],
+  v:[{tpl:"head-post",m:"CT",wl:W.stroke,cap:"脳底動脈が点状の高吸収（hyperdense basilar artery sign）。橋はまだ正常に見えます。",
+      les:`<circle cx="120" cy="108" r="3.2" fill="#d6d6d6"/>`, ann:[[120,108,234,64,"高吸収の脳底動脈"]]},
+     {tpl:"head-post",m:"DWI",wl:"DWI（b=1000）",cap:"橋と両側小脳に DWI 高信号。後方循環の広い梗塞です。",
+      les:`<path d="M106 120 Q104 136 112 144 Q120 147 128 144 Q136 136 134 120 Q120 114 106 120Z" fill="#e6e6e6"/><ellipse cx="100" cy="176" rx="12" ry="9" fill="#cfcfcf"/><ellipse cx="148" cy="184" rx="9" ry="8" fill="#cfcfcf"/>`,
+      ann:[[120,132,234,104,"橋の高信号"],[100,176,6,206,"小脳の高信号"]]}],
+  sx:["意識障害、四肢麻痺、構音障害、複視、めまい、嘔吐","前兆としてめまいや一過性の症状を繰り返すことがある","発症が分かりにくく、治療の時間を逃しやすい"],
+  ct:["hyperdense basilar artery sign","初期は正常のことが多い（後頭蓋窩はアーチファクトで見えにくい）","CTA で脳底動脈の途絶"],
+  mri:["DWI：橋・小脳・視床・後頭葉の高信号","MRA：脳底動脈の描出不良","T2*：血管内血栓の低信号"],
+  tech:["意識障害の原因として後方循環も考え、CTA/MRA の撮像範囲に椎骨動脈〜脳底動脈を確実に含める","後頭蓋窩は薄いスライスで評価","呼吸状態の悪化に注意"],
+  rep:["高吸収の脳底動脈","脳底動脈の途絶（血栓回収療法の適応となりうる）"],
+  ddx:["脳幹出血","低血糖・薬物による意識障害","脳底動脈の石灰化"],
+  techQ:QQ("意識障害の患者で後方循環の脳梗塞が疑われるとき、CTA/MRA で特に含めるべき範囲は？","椎骨動脈から脳底動脈まで",["中大脳動脈だけ","前大脳動脈だけ","頸部は不要で頭頂部だけ"],"脳底動脈閉塞は見逃されやすく、血栓回収療法の対象になりえます。"),
+  repQ:RR("意識障害の患者。単純 CT で脳底動脈が点状に高吸収。対応は？","脳底動脈閉塞の可能性として直ちに医師へ伝える","時間が予後を大きく左右する病態です。")
+});
+
+C({id:"cerebellar-inf", name:"小脳梗塞", reg:"頭部", sev:"crit", alias:"後下小脳動脈 PICA めまい",
+  keys:["めまい・ふらつき","嘔吐・嘔気","歩行障害","頭痛","心房細動・心疾患","高血圧"],
+  v:[{tpl:"head-post",m:"DWI",wl:"DWI（b=1000）",cap:"右小脳半球に DWI 高信号。めまいだけで受診することも多い梗塞です。",
+      les:`<path d="M66 162 Q86 154 108 166 Q112 186 98 202 Q74 206 62 188Z" fill="#e6e6e6"/>`, ann:[[86,182,6,206,"小脳半球の高信号"]]},
+     {tpl:"head-post",m:"CT",label:"単純CT（数日後）",wl:W.brain,cap:"浮腫で小脳が腫れ、第4脳室が押されています（閉塞性水頭症の危険）。",
+      les:`<path d="M62 160 Q86 150 112 164 Q116 188 100 206 Q72 210 58 188Z" fill="#646464"/><path d="M116 146 L126 146 L122 156Z" fill="{wm}"/>`, ann:[[84,182,6,206,"浮腫を伴う低吸収"],[121,150,234,156,"圧排された第4脳室"]]}],
+  sx:["突然のめまい、嘔吐、ふらつき（立てない・歩けない）","頭痛、構音障害","めまいだけで内耳の病気と区別しにくい"],
+  ct:["初期は正常のことが多い","数日で浮腫が強くなり第4脳室を圧排 → 閉塞性水頭症・脳幹圧迫"],
+  mri:["DWI で高信号（めまい患者の評価に重要）","椎骨動脈の解離・閉塞を MRA で確認"],
+  tech:["めまいの患者でも DWI を含めた撮像を","薄いスライスの DWI や冠状断が小さな梗塞の検出に役立つ","嘔吐に備えて体位と吸引の準備"],
+  rep:["小脳の浮腫による第4脳室の圧排・水頭症","椎骨動脈の解離"],
+  ddx:["末梢性めまい（前庭神経炎など）","小脳出血","脳幹梗塞"],
+  techQ:QQ("めまいで救急受診した患者の MRI で、小さな小脳梗塞を見逃さないための工夫は？","薄いスライスの DWI や冠状断を追加する",["T1 強調像だけで判断する","スライス厚を厚くする","MRA だけで判断する"],"後頭蓋窩の小さな梗塞は、厚いスライスや一方向だけでは見逃されやすくなります。"),
+  repQ:RR("小脳梗塞の経過観察 CT で、浮腫が強くなり第4脳室がつぶれ、側脳室が拡大してきた。対応は？","閉塞性水頭症として直ちに医師へ伝える","小脳梗塞の浮腫は減圧手術が必要になることがあります。")
+});
+
+C({id:"pca-inf", name:"後大脳動脈梗塞", reg:"頭部", sev:"crit", alias:"PCA 後頭葉 同名半盲",
+  keys:["視覚異常・複視","頭痛","異常行動・記憶障害","しびれ","心房細動・心疾患"],
+  v:[{tpl:"head-vent",m:"DWI",wl:"DWI（b=1000）",cap:"左後頭葉内側（後大脳動脈領域）に DWI 高信号。",
+      les:`<path d="M124 168 Q150 190 178 182 Q166 210 124 214Z" fill="#e6e6e6"/>`, ann:[[148,198,234,214,"後頭葉内側の高信号"]]}],
+  sx:["視野が半分欠ける（同名半盲）、見えにくい","記憶障害、混乱、感覚障害（視床を含む場合）","本人が視野の異常に気づかないこともある"],
+  ct:["初期は正常、時間とともに後頭葉の低吸収","hyperdense PCA sign"],
+  mri:["DWI：後頭葉内側・視床の高信号","MRA：後大脳動脈の途絶"],
+  tech:["視野障害だけの脳梗塞もあるため、DWI を後頭葉まで確実に","後頭葉はアーチファクトが少なく評価しやすい"],
+  rep:["急性期の DWI 高信号（再開通療法の判断）"],
+  ddx:["PRES","脳腫瘍","てんかん発作後の変化"],
+  techQ:QQ("視野が欠けると訴える患者で後大脳動脈梗塞を評価するとき、最も有用な撮像は？","拡散強調像（DWI）",["単純 X 線","頸椎 MRI","T1 強調像だけ"],"急性期の梗塞は DWI で最も早く描出されます。"),
+  repQ:RR("2時間前から視野が欠けたという患者。DWI で後頭葉内側に高信号。対応は？","発症早期の脳梗塞として速やかに医師へ伝える","発症時間によっては再開通療法の対象になります。")
+});
+
+C({id:"aca-inf", name:"前大脳動脈梗塞", reg:"頭部", sev:"crit", alias:"ACA 下肢麻痺 意欲低下",
+  keys:["片麻痺・脱力","異常行動・記憶障害","排尿・排便障害","言語障害"],
+  v:[{tpl:"head-vent",m:"DWI",wl:"DWI（b=1000）",cap:"左前頭葉内側（大脳縦裂に沿った部分）に DWI 高信号。",
+      les:`<path d="M122 30 Q150 34 152 60 Q142 88 124 92Z" fill="#e6e6e6"/>`, ann:[[136,60,234,40,"前頭葉内側の高信号"]]}],
+  sx:["下肢に強い片麻痺","意欲低下、反応が鈍い、尿失禁","言葉が出にくい（超皮質性失語）"],
+  ct:["前頭葉内側・傍矢状部の低吸収"],
+  mri:["DWI：前頭葉内側の高信号","前交通動脈瘤のクリッピング後や血管攣縮で起こることもある"],
+  tech:["傍矢状部の病変は横断に加え冠状断があると分かりやすい"],
+  rep:["急性期の DWI 高信号"],
+  ddx:["傍矢状部の腫瘍（髄膜腫など）","静脈性梗塞（上矢状静脈洞血栓症）"],
+  techQ:QQ("大脳縦裂に沿った前頭葉内側の病変を評価しやすい追加の断面は？","冠状断",["矢状断の頸椎","足関節の横断","斜位の MRA だけ"],"縦裂沿いの病変は冠状断で左右・上下の広がりが分かりやすくなります。"),
+  repQ:RR("下肢の脱力が急に出た患者。DWI で前頭葉内側に高信号。対応は？","急性期脳梗塞として速やかに医師へ伝える","下肢優位の麻痺は前大脳動脈領域の梗塞で典型的です。")
+});
+
+C({id:"watershed", name:"分水嶺梗塞（境界域梗塞）", reg:"頭部", sev:"crit", alias:"境界域梗塞 血圧低下 内頸動脈狭窄",
+  keys:["片麻痺・脱力","意識障害","失神","ショック・血圧低下","高齢者"],
+  v:[{tpl:"head-vent",m:"DWI",wl:"DWI（b=1000）",cap:"左大脳の深部白質に数珠状に並ぶ DWI 高信号（内側境界域）と、皮質の境界域にも小さな高信号。",
+      les:dotsF([[150,72],[154,86],[158,100],[160,114],[156,128]],4,"#e6e6e6")+dotsF([[178,60],[188,150]],5,"#d0d0d0"),
+      ann:[[156,100,234,90,"数珠状の高信号（深部境界域）"],[178,60,234,30,"皮質境界域"]]}],
+  sx:["血圧低下（手術中、脱水、ショック）後の麻痺・意識障害","内頸動脈の高度狭窄があると起こりやすい"],
+  ct:["初期は不明瞭、境界域に沿った低吸収"],
+  mri:["DWI：境界域（前・中大脳動脈の間、中・後大脳動脈の間、深部白質）に並ぶ高信号","MRA/頸部エコーで内頸動脈狭窄を確認"],
+  tech:["頸動脈の狭窄評価のため頸部 MRA/CTA の追加を医師と相談","低血圧の患者は移動・体位変換で状態が変わりやすい"],
+  rep:["急性期の多発する DWI 高信号","内頸動脈の高度狭窄・閉塞"],
+  ddx:["塞栓性梗塞（多発するが分布が違う）","脱髄性疾患"],
+  techQ:QQ("分水嶺梗塞の原因を調べるため追加を検討する撮像は？","頸部の MRA または CTA（頸動脈の狭窄評価）",["腹部 CT","膝の MRI","頭部 X 線"],"内頸動脈の高度狭窄が背景にあることが多い病態です。"),
+  repQ:RR("手術後に血圧が下がった患者の MRI で、深部白質に数珠状の DWI 高信号が並んでいる。対応は？","新しい脳梗塞として医師へ伝える","血圧管理や血管評価など治療方針に関わります。")
+});
+
+C({id:"caa-hemorrhage", name:"皮質下出血（脳アミロイドアンギオパチー）", reg:"頭部", sev:"crit", alias:"CAA 脳葉出血 微小出血 脳表ヘモジデリン沈着",
+  keys:["頭痛","片麻痺・脱力","けいれん","異常行動・記憶障害","高齢者","抗凝固薬の内服"],
+  v:[{tpl:"head-vent",m:"CT",wl:W.brain,cap:"右頭頂葉の皮質下に不整形の血腫。高齢者の脳葉出血ではアミロイドアンギオパチーを考えます。",
+      les:`<ellipse cx="70" cy="152" rx="20" ry="17" fill="#666"/><path d="M58 146 Q66 136 80 142 Q86 156 76 164 Q62 166 58 146Z" fill="{blood}"/>`,
+      ann:[[70,152,6,206,"皮質下血腫"]]},
+     {tpl:"head-vent",m:"T2S",wl:"T2*強調像 / SWI",cap:"脳表に近い皮質・皮質下に多発する微小出血と、脳溝に沿った線状の低信号（脳表ヘモジデリン沈着）。",
+      les:dotsF([[60,80],[168,62],[184,120],[178,176],[66,182],[96,44]],2.4,"#0a0a0a")+`<path d="M56 140 Q58 156 70 168" stroke="#0a0a0a" stroke-width="2.4" fill="none"/>`,
+      ann:[[168,62,234,40,"皮質の微小出血"],[58,154,6,206,"脳表ヘモジデリン沈着"]]}],
+  sx:["高齢者の頭痛、麻痺、けいれん","繰り返す脳葉出血","認知機能低下を伴うことがある"],
+  ct:["脳葉（皮質下）の血腫、くも膜下腔への進展","高血圧性出血（被殻・視床）と好発部位が違う"],
+  mri:["T2*/SWI：皮質・皮質下の多発微小出血、脳表ヘモジデリン沈着","FLAIR：白質病変"],
+  tech:["SWI/T2* を含めると微小出血の分布が分かる","抗凝固薬の内服状況は重要な情報"],
+  rep:["血腫の拡大、脳ヘルニア","抗凝固薬内服中の出血"],
+  ddx:["腫瘍内出血","脳動静脈奇形","出血性梗塞"],
+  techQ:QQ("アミロイドアンギオパチーを示唆する微小出血を検出しやすい撮像は？","T2*強調像または SWI",["DWI だけ","FLAIR だけ","造影T1 だけ"],"微小出血は磁化率の効果で T2*/SWI に黒く写ります。"),
+  repQ:RR("抗凝固薬を内服中の高齢者。CT で皮質下に大きな血腫と正中偏位がある。対応は？",V5_NOW,"抗凝固薬の中和や手術の判断に関わります。")
+});
+
+C({id:"avm", name:"脳動静脈奇形", reg:"頭部", sev:"urg", alias:"AVM ナイダス flow void 若年 脳出血",
+  keys:["頭痛","けいれん","片麻痺・脱力","無症状（偶然発見）"],
+  v:[{tpl:"head-vent",m:"T2",wl:"T2強調像",cap:"左頭頂部に、血流が速いため黒く抜ける血管（flow void）の塊（ナイダス）と、拡張した流出静脈。",
+      les:dotsF([[156,146],[162,152],[150,154],[160,160],[168,146],[154,140],[166,156]],3,"#0a0a0a")+`<path d="M170 150 Q186 160 192 186 M150 160 Q140 186 126 206" stroke="#0a0a0a" stroke-width="3" fill="none"/>`,
+      ann:[[160,150,234,120,"ナイダス（flow void の集まり）"],[190,180,234,206,"拡張した流出静脈"]]},
+     {tpl:"head-vent",m:"CTC",label:"CTA",wl:W.pa,cap:"造影で異常血管の塊と、早期に造影される静脈。",
+      les:dotsF([[156,146],[162,152],[150,154],[160,160],[168,146],[154,140],[166,156]],3,"#efefef")+`<path d="M170 150 Q186 160 192 186" stroke="#efefef" stroke-width="3" fill="none"/>`,
+      ann:[[160,150,234,120,"造影される異常血管"]]}],
+  sx:["若年者の脳出血、けいれん、頭痛","無症状で偶然見つかることもある"],
+  ct:["単純で石灰化・やや高吸収の血管、出血","CTA：ナイダスと拡張した流入・流出血管"],
+  mri:["T2：flow void の集まり","出血の有無（T2*）、周囲の浮腫"],
+  tech:["CTA は動脈相の早いタイミングで撮る（静脈の早期描出が手がかり）","治療計画には血管撮影（DSA）が使われる"],
+  rep:["出血を伴う場合","ナイダス内・流入動脈の動脈瘤"],
+  ddx:["海綿状血管腫","硬膜動静脈瘻","腫瘍の血管"],
+  techQ:QQ("脳動静脈奇形を CTA で評価するときのポイントは？","動脈相の早いタイミングで撮り、静脈の早期描出を確認する",["造影 10 分後だけ撮る","単純 CT だけで終える","骨条件だけで観察する"],"異常な短絡があると、動脈相で静脈が早く造影されます。"),
+  repQ:RR("若年者のけいれん。CT で脳内出血があり、周囲に石灰化と拡張した血管がある。対応は？","出血を伴う血管奇形の可能性として医師へ伝える","再出血のリスクがあり、治療方針の決定が必要です。")
+});
+
+C({id:"unruptured-an", name:"未破裂脳動脈瘤", reg:"頭部", sev:"rout", alias:"脳動脈瘤 MRA 脳ドック 中大脳動脈分岐部",
+  keys:["無症状（偶然発見）","頭痛","視覚異常・複視","高血圧","喫煙歴"],
+  v:[{tpl:"head-base",m:"T2",wl:"T2強調像",cap:"左中大脳動脈の分岐部に、血流で黒く抜ける丸い瘤（flow void）。MRA で形と大きさを評価します。",
+      les:`<circle cx="160" cy="101" r="5" fill="#0a0a0a"/>`, ann:[[160,101,234,40,"動脈瘤（flow void）"]]},
+     {tpl:"head-base",m:"CTC",label:"CTA",wl:W.pa,cap:"CTA で中大脳動脈分岐部に造影される嚢状の瘤。",
+      les:`<path d="M141 110 Q152 104 160 101" stroke="#efefef" stroke-width="3" fill="none"/><circle cx="160" cy="101" r="5" fill="#efefef"/>`, ann:[[160,101,234,40,"嚢状動脈瘤"]]}],
+  sx:["多くは無症状（脳ドックや他の検査で発見）","大きいと神経圧迫（動眼神経麻痺：まぶたが下がる、複視）"],
+  ct:["CTA：瘤の形、大きさ、ネック、親血管との関係","石灰化・血栓化"],
+  mri:["MRA（TOF）：スクリーニングに有用","T2 で flow void"],
+  tech:["MRA は元画像も保存し、MIP や VR を複数方向から作る","経過観察は同じ条件で比較（大きさ・形の変化が重要）"],
+  rep:["動眼神経麻痺を伴う動脈瘤（切迫破裂の可能性）","短期間での増大・形の変化（不整・ブレブ）"],
+  ddx:["血管のループ・漏斗状拡張（infundibulum）","血管の重なり"],
+  techQ:QQ("MRA で未破裂脳動脈瘤を評価するときの工夫として正しいのは？","元画像を保存し、MIP や VR を複数方向から作成する",["MIP 画像1枚だけ保存する","元画像は削除する","T1 強調像だけで判断する"],"MIP だけでは血管の重なりで瘤が隠れることがあり、元画像の確認が重要です。"),
+  repQ:RR_ROUT("脳ドックの MRA で、中大脳動脈分岐部に 4mm の動脈瘤らしい突出がある。受診者に症状はない。対応は？","無症状の小さな未破裂動脈瘤は緊急ではありませんが、確実に読影・説明につながるようにします。")
+});
+
+C({id:"moyamoya", name:"もやもや病", reg:"頭部", sev:"urg", alias:"ウィリス動脈輪閉塞症 ivy sign 小児 一過性脳虚血",
+  keys:["片麻痺・脱力","しびれ","頭痛","けいれん","言語障害"],
+  v:[{tpl:"head-vent",m:"FLAIR",wl:"FLAIR",cap:"脳溝に沿った線状の高信号（ivy sign：軟膜の側副血行による遅い血流）と、小さな古い梗塞。",
+      les:`<path d="M60 70 L72 76 M54 96 L68 98 M172 64 L160 72 M186 96 L172 98 M64 150 L76 146 M178 150 L166 146 M84 46 L92 56 M156 46 L148 56" stroke="#cfcfcf" stroke-width="2" fill="none"/><ellipse cx="150" cy="80" rx="4" ry="5" fill="#bdbdbd"/>`,
+      ann:[[66,96,6,90,"ivy sign（脳溝の高信号）"],[150,80,234,40,"古い梗塞"]]}],
+  sx:["小児：泣く・熱い麺をすする・笛を吹くなど過呼吸で一過性の麻痺","成人：脳出血や脳梗塞で発症","日本を含む東アジアに多い"],
+  ct:["脳梗塞・脳出血（成人）","CTA：内頸動脈終末部の狭窄、もやもや血管"],
+  mri:["MRA：内頸動脈終末部〜前・中大脳動脈の狭窄・閉塞","T2：基底核の多数の flow void（もやもや血管）","FLAIR：ivy sign"],
+  tech:["小児は泣かせない工夫（過呼吸で虚血発作を起こしうる）、鎮静は医師と相談","灌流画像（脳血流）の追加が治療方針に役立つ"],
+  rep:["新しい梗塞・出血"],
+  ddx:["動脈硬化による狭窄","放射線治療後の血管障害"],
+  techQ:QQ("もやもや病の小児を撮影するときに注意すべきことは？","泣かせないよう工夫する（過呼吸で一過性の虚血発作を起こしうる）",["検査前に深呼吸を何度もしてもらう","撮像時間を長くとる","保護者を検査室から必ず出す"],"過呼吸で脳血管が収縮し、虚血症状が誘発されることがあります。"),
+  repQ:RR("もやもや病で経過観察中の小児。撮影中に急に片手が動かしにくいと訴えた。対応は？","撮影を中断し直ちに医師へ伝える","一過性脳虚血発作や新しい梗塞の可能性があります。",["撮影を最後まで続ける","深呼吸をして落ち着くよう促す","保護者に問題ないと説明する"])
+});
+
+C({id:"pit-adenoma", name:"下垂体腺腫", reg:"頭部", sev:"rout", alias:"下垂体 マクロ腺腫 視野障害 両耳側半盲",
+  keys:["視覚異常・複視","頭痛","無症状（偶然発見）","倦怠感"],
+  v:[{tpl:"head-sag",m:"T1C",wl:"造影T1強調像 矢状断",cap:"トルコ鞍から上方へ伸びる腫瘤（雪だるま状）が視交叉を押し上げています。",
+      les:`<path d="M101 137 Q98 122 104 112 Q111 100 120 110 Q125 124 122 137 Q112 140 101 137Z" fill="#a6a6a6"/><ellipse cx="108" cy="104" rx="4" ry="2" fill="{wm}"/>`,
+      ann:[[112,122,6,120,"トルコ鞍から伸びる腫瘤"],[108,104,6,96,"押し上げられた視交叉"]]}],
+  sx:["視野が外側から欠ける（両耳側半盲）、頭痛","ホルモン異常：乳汁分泌・無月経（プロラクチン）、手足の肥大（成長ホルモン）、クッシング症候群","無症状で見つかることも"],
+  ct:["トルコ鞍の拡大","骨の菲薄化"],
+  mri:["矢状断・冠状断の薄いスライス（2〜3mm）が基本","マクロ腺腫：鞍上部への進展、視交叉の圧迫、海綿静脈洞浸潤","ミクロ腺腫：ダイナミック造影で正常下垂体より遅れて造影"],
+  tech:["下垂体は小さいので、薄いスライスの冠状断・矢状断で撮る","ミクロ腺腫の検出にはダイナミック造影が有用（施設プロトコルで）"],
+  rep:["急な視力低下・頭痛（下垂体卒中を疑う）"],
+  ddx:["頭蓋咽頭腫","ラトケ嚢胞","髄膜腫"],
+  techQ:QQ("下垂体の MRI 撮像の基本として正しいのは？","薄いスライスの冠状断・矢状断で撮る",["5mm 以上の厚い横断だけで撮る","造影はしない","腹部用のコイルを使う"],"下垂体は小さな構造で、薄いスライスでないと小さな腺腫が見つかりません。"),
+  repQ:RR_ROUT("視野異常の精査の MRI で、鞍上部に伸びる下垂体腫瘍がある。症状は数か月前から変わらない。対応は？","慢性の経過であれば待機的な所見です。急な視力低下や激しい頭痛があれば緊急になります。")
+});
+
+C({id:"pit-apoplexy", name:"下垂体卒中", reg:"頭部", sev:"crit", alias:"下垂体出血 下垂体梗塞 急性視力障害",
+  keys:["頭痛","視覚異常・複視","意識障害","嘔吐・嘔気","ショック・血圧低下"],
+  v:[{tpl:"head-sag",m:"T1",wl:"T1強調像 矢状断",cap:"下垂体腫瘍の内部に T1 高信号（出血）と液面形成。腫瘍が急に腫れて視交叉を圧迫しています。",
+      les:`<path d="M101 137 Q98 122 104 112 Q111 100 120 110 Q125 124 122 137 Q112 140 101 137Z" fill="#8a8a8a"/><path d="M101 128 L123 128 Q122 136 112 138 Q102 137 101 128Z" fill="#d6d6d6"/><path d="M103 120 L121 120 L122 128 L101 128Z" fill="#c4c4c4"/>`,
+      ann:[[112,128,6,120,"出血（T1 高信号）と液面"]]}],
+  sx:["突然の激しい頭痛、視力低下・視野障害、眼球運動障害（複視）","意識障害、血圧低下（急性副腎不全）","下垂体腺腫を知らずに発症することも多い"],
+  ct:["鞍内〜鞍上部の高吸収（出血）、くも膜下出血に似ることがある"],
+  mri:["腫瘍内の出血（時期により T1 高信号）、液面形成","梗塞型では辺縁だけ造影"],
+  tech:["SAH と間違われやすい：鞍部を薄いスライスで確認","急性副腎不全で血圧が下がることがあり、状態の観察が重要"],
+  rep:["下垂体卒中を疑う所見（ホルモン補充や緊急手術が必要）"],
+  ddx:["くも膜下出血","ラトケ嚢胞の出血","頭蓋咽頭腫"],
+  techQ:QQ("突然の頭痛で CT を撮影。鞍部に高吸収がある。見落とさないための見方は？","矢状断・冠状断の再構成でトルコ鞍の部分を確認する",["骨条件だけで見る","後頭蓋窩だけ見る","厚いスライスの横断だけで判断する"],"鞍部の小さな出血は横断だけではくも膜下出血と区別しにくくなります。"),
+  repQ:RR("突然の頭痛と視力低下の患者。MRI で下垂体腫瘍の中に出血がある。対応は？","下垂体卒中として直ちに医師へ伝える","副腎不全によるショックや視力障害の進行を防ぐため緊急対応が必要です。")
+});
+
+C({id:"vs", name:"聴神経鞘腫（前庭神経鞘腫）", reg:"頭部", sev:"rout", alias:"聴神経腫瘍 小脳橋角部 内耳道 片側難聴",
+  keys:["めまい・ふらつき","耳の痛み・耳後部の腫れ","無症状（偶然発見）"],
+  v:[{tpl:"head-post",m:"T1C",wl:"造影T1強調像",cap:"右小脳橋角部から内耳道へ入り込む造影される腫瘤（アイスクリームコーン状）。",
+      les:`<circle cx="93" cy="128" r="9" fill="#d6d6d6"/><path d="M90 125 L76 127" stroke="#d6d6d6" stroke-width="3.4"/>`,
+      ann:[[93,128,6,100,"小脳橋角部の腫瘤"],[80,127,6,140,"内耳道への進展"]]}],
+  sx:["片側の難聴、耳鳴り、ふらつき","大きくなると顔のしびれ、顔面神経麻痺、水頭症"],
+  ct:["内耳道の拡大（骨条件）","造影で腫瘤"],
+  mri:["造影T1 で内耳道から小脳橋角部に伸びる腫瘤","高分解能 T2（CISS/FIESTA など）で内耳道内の小さな腫瘍も描出"],
+  tech:["内耳道は薄いスライス（1mm 前後）の高分解能 T2 または造影T1 で","左右を比較できる範囲で撮る"],
+  rep:["大きな腫瘍による脳幹圧迫・水頭症"],
+  ddx:["髄膜腫（dural tail、内耳道に入りにくい）","類表皮腫（DWI 高信号）"],
+  techQ:QQ("片側難聴の精査で、内耳道内の小さな腫瘍を検出しやすい撮像は？","薄いスライスの高分解能 T2 強調像（または造影T1）",["5mm の FLAIR","頭部の単純 CT（脳条件）","DWI だけ"],"内耳道の神経は細く、薄いスライスでないと小さな腫瘍は写りません。"),
+  repQ:RR_ROUT("片側難聴の精査の MRI で、内耳道内に 8mm の造影される腫瘤がある。症状は数か月前から変わらない。対応は？","小さな聴神経鞘腫は待機的な所見です。")
+});
+
+C({id:"pcnsl", name:"中枢神経原発悪性リンパ腫", reg:"頭部", sev:"urg", alias:"PCNSL 脳リンパ腫 脳梁 DWI高信号",
+  keys:["異常行動・記憶障害","片麻痺・脱力","頭痛","けいれん","高齢者","免疫低下・糖尿病"],
+  v:[{tpl:"head-vent",m:"T1C",wl:"造影T1強調像",cap:"脳室周囲・脳梁膝部に、均一に強く造影される腫瘤。",
+      les:`<ellipse cx="112" cy="72" rx="12" ry="8" fill="#d8d8d8"/><ellipse cx="134" cy="150" rx="9" ry="7" fill="#d8d8d8"/>`,
+      ann:[[112,72,6,40,"均一に造影される腫瘤"],[134,150,234,190,"脳室周囲の病変"]]},
+     {tpl:"head-vent",m:"DWI",wl:"DWI（b=1000）",cap:"細胞密度が高く、DWI で高信号（ADC 低下）。",
+      les:`<ellipse cx="112" cy="72" rx="12" ry="8" fill="#e0e0e0"/><ellipse cx="134" cy="150" rx="9" ry="7" fill="#e0e0e0"/>`,
+      ann:[[112,72,6,40,"DWI 高信号"]]}],
+  sx:["数週で進む認知機能低下、性格変化、麻痺","高齢者、免疫不全（HIV など）"],
+  ct:["脳室周囲・脳梁の等〜高吸収の腫瘤（細胞密度が高い）"],
+  mri:["均一に強く造影、DWI 高信号・ADC 低下","ステロイド投与で一時的に縮小・消失することがある"],
+  tech:["生検前のステロイド投与で診断が難しくなることがあるため、撮影日程は医師と確認","DWI と造影T1 を含める"],
+  rep:["強い浮腫・正中偏位"],
+  ddx:["膠芽腫（リング状造影・壊死）","転移性脳腫瘍","脱髄性疾患"],
+  techQ:QQ("脳リンパ腫を他の腫瘍と区別する手がかりになりやすい撮像は？","拡散強調像（DWI）とADC",["MRA","頸椎 T2","T2*だけ"],"リンパ腫は細胞密度が高く、ADC が低下しやすいのが特徴です。"),
+  repQ:RR("認知機能の低下で受診した高齢者。MRI で大きな腫瘍と強い浮腫、正中偏位がある。対応は？","脳ヘルニアのリスクとして速やかに医師へ伝える","圧迫が強い場合は早期の治療が必要です。")
+});
+
+C({id:"hie", name:"低酸素性虚血性脳症", reg:"頭部", sev:"crit", alias:"低酸素脳症 心肺停止後 蘇生後脳症",
+  keys:["意識障害","けいれん","ショック・血圧低下","心房細動・心疾患"],
+  v:[{tpl:"head-vent",m:"DWI",wl:"DWI（b=1000）",cap:"心肺停止後。大脳皮質と基底核（被殻・尾状核）が両側性に DWI 高信号。",
+      les:`<ellipse cx="120" cy="120" rx="79" ry="93" fill="none" stroke="#dcdcdc" stroke-width="5" opacity="0.8"/><path d="${PUT_R}" fill="#e6e6e6"/><path d="${mirrorX(PUT_R)}" fill="#e6e6e6"/><path d="M101 84 Q90 88 90 99 Q91 109 101 111 Q104 97 101 84Z" fill="#dcdcdc"/><path d="${mirrorX("M101 84 Q90 88 90 99 Q91 109 101 111 Q104 97 101 84Z")}" fill="#dcdcdc"/>`,
+      ann:[[82,118,6,96,"被殻の高信号"],[196,120,234,120,"皮質のリボン状高信号"]]},
+     {tpl:"head-vent",m:"CT",label:"単純CT",wl:W.stroke,cap:"灰白質と白質の境界が不明瞭になり、脳溝が消失（びまん性浮腫）。",
+      les:`<ellipse cx="120" cy="120" rx="82" ry="96" fill="#7c7c7c" opacity="0.72"/><path d="M117 79 Q109 84 108 96 L116 100 Z" fill="{csf}"/><path d="${mirrorX("M117 79 Q109 84 108 96 L116 100 Z")}" fill="{csf}"/>`,
+      ann:[[120,60,234,30,"皮髄境界の消失"],[112,90,6,40,"狭くなった脳室"]]}],
+  sx:["心肺停止・窒息・溺水・低血圧のあとの意識障害","けいれん、ミオクローヌス"],
+  ct:["灰白質・白質の境界の消失、脳溝・脳槽の狭小化（びまん性浮腫）","反転徴候（reversal sign）"],
+  mri:["DWI：皮質・基底核・視床・小脳の高信号（発症数日以内に最も鋭敏）"],
+  tech:["人工呼吸器・モニター類の MRI 対応を事前に確認","多数の医療機器があるため、移動・ライン類の管理を複数人で"],
+  rep:["びまん性浮腫・脳ヘルニア"],
+  ddx:["低血糖脳症","CJD（クロイツフェルト・ヤコブ病）","けいれん重積後の変化"],
+  techQ:QQ("人工呼吸器をつけた蘇生後の患者を MRI で撮るときに必要なことは？","呼吸器やモニターなど持ち込む機器の MRI 対応を事前に確認する",["機器はそのまま持ち込んでよい","呼吸器を外して撮る","一人で移動させる"],"MRI 非対応の機器を持ち込むと吸着事故や故障の危険があります。"),
+  repQ:RR("心肺停止後の患者の CT で、灰白質と白質の境界が全体に消え、脳槽が見えない。対応は？","びまん性脳浮腫として直ちに医師へ伝える","脳ヘルニアにつながる重い所見で、治療方針に関わります。")
+});
+
+C({id:"nph", name:"特発性正常圧水頭症", reg:"頭部", sev:"rout", alias:"iNPH DESH 歩行障害 認知症 尿失禁 シャント",
+  keys:["歩行障害","異常行動・記憶障害","排尿・排便障害","高齢者"],
+  v:[{tpl:"head-vent",m:"CT",wl:W.brain,cap:"側脳室が拡大し、シルビウス裂も広いのに、頭頂部の脳溝は狭い（DESH：くも膜下腔の不均衡）。急性水頭症のような脳室周囲の浮腫はありません。",
+      les:`<path d="M117 74 Q90 84 92 110 L116 108 Q108 92 117 80Z" fill="{csf}"/><path d="${mirrorX("M117 74 Q90 84 92 110 L116 108 Q108 92 117 80Z")}" fill="{csf}"/><rect x="116" y="110" width="8" height="28" fill="{csf}"/><path d="M52 104 Q68 110 72 118 Q68 128 52 134 Q58 118 52 104Z" fill="{csf}"/><path d="${mirrorX("M52 104 Q68 110 72 118 Q68 128 52 134 Q58 118 52 104Z")}" fill="{csf}"/>`,
+      ann:[[104,94,6,40,"拡大した側脳室"],[60,118,6,140,"広いシルビウス裂"],[120,124,234,124,"拡大した第3脳室"]]}],
+  sx:["歩行障害（小刻み・すり足・開脚）、認知機能低下、尿失禁","高齢者。シャント手術で改善することがある"],
+  ct:["脳室拡大（Evans index > 0.3）","DESH：シルビウス裂の開大と高位円蓋部の脳溝狭小化","脳梁角の鋭角化（冠状断）"],
+  mri:["冠状断で脳梁角・高位円蓋部の評価","髄液流の評価に位相コントラスト法を使う施設もある"],
+  tech:["冠状断の再構成（脳梁角と高位円蓋部）を作ると評価しやすい","経過比較のため同じ断面で"],
+  rep:["（通常は待機的）"],
+  ddx:["脳萎縮（脳溝もすべて開大）","閉塞性水頭症"],
+  techQ:QQ("正常圧水頭症の評価で役立つ再構成は？","冠状断（脳梁角・高位円蓋部の脳溝を見る）",["骨条件の矢状断","肺野条件","MIP の横断"],"DESH や脳梁角の評価は冠状断が分かりやすい断面です。"),
+  repQ:RR_ROUT("歩行障害の精査の頭部 CT で、脳室が拡大し、頭頂部の脳溝が狭い。急な症状の変化はない。対応は？","慢性に進む病態で、待機的な所見です。")
+});
+
+C({id:"meningitis", name:"細菌性髄膜炎", reg:"頭部", sev:"crit", alias:"髄膜炎 項部硬直 髄膜造影 腰椎穿刺",
+  keys:["発熱","頭痛","意識障害","けいれん","嘔吐・嘔気","頸部痛"],
+  v:[{tpl:"head-vent",m:"T1C",wl:"造影T1強調像（または造影FLAIR）",cap:"脳溝に沿った軟膜の線状の造影（髄膜の炎症）。CT・MRI が正常でも髄膜炎は否定できません。",
+      les:`<path d="M60 70 L72 76 M54 96 L68 98 M172 64 L160 72 M186 96 L172 98 M64 150 L76 146 M178 150 L166 146 M84 46 L92 56 M156 46 L148 56 M100 200 L104 190 M140 200 L136 190" stroke="#dcdcdc" stroke-width="1.8" fill="none"/>`,
+      ann:[[66,96,6,90,"脳溝に沿った造影"],[156,46,234,30,"軟膜の造影"]]}],
+  sx:["発熱、頭痛、項部硬直、意識障害","けいれん、嘔吐","高齢者・免疫不全では症状が軽いことも"],
+  ct:["多くは正常（腰椎穿刺前の CT は占拠性病変・脳浮腫の除外が目的）","合併症：水頭症、硬膜下膿瘍、脳梗塞"],
+  mri:["FLAIR・造影で脳溝の高信号・造影","合併症（膿瘍、脳室炎、静脈洞血栓）の評価"],
+  tech:["抗菌薬の開始を画像で遅らせない。CT は迅速に","感染対策（飛沫予防策：髄膜炎菌など）を施設手順で"],
+  rep:["脳ヘルニアを疑う所見（腰椎穿刺の判断に関わる）","水頭症、膿瘍"],
+  ddx:["くも膜下出血","癌性髄膜炎","ウイルス性髄膜炎"],
+  techQ:QQ("髄膜炎が疑われる患者の CT について正しいのは？","治療を遅らせないよう迅速に撮影し、飛沫予防策など施設の感染対策に従う",["造影 MRI を撮るまで治療を待つ","感染対策は不要","撮像時間をかけて丁寧に撮る"],"細菌性髄膜炎は治療開始の遅れが予後を悪化させます。"),
+  repQ:RR("発熱と意識障害の患者。CT で脳溝が消失し、脳底槽が見えない。対応は？","脳浮腫・脳ヘルニアの所見として直ちに医師へ伝える","腰椎穿刺の可否など治療方針に関わる重要な所見です。")
+});
+
+C({id:"wernicke", name:"Wernicke 脳症", reg:"頭部", sev:"crit", alias:"ウェルニッケ ビタミンB1 アルコール 乳頭体",
+  keys:["意識障害","視覚異常・複視","歩行障害","異常行動・記憶障害","飲酒歴"],
+  v:[{tpl:"head-base",m:"FLAIR",wl:"FLAIR",cap:"中脳水道周囲と乳頭体に左右対称の高信号（ビタミン B1 欠乏）。",
+      les:`<circle cx="120" cy="159" r="5" fill="none" stroke="#d6d6d6" stroke-width="3"/>${dotsF([[115,136],[125,136]],2.6,"#d6d6d6")}`,
+      ann:[[120,159,234,190,"中脳水道周囲の高信号"],[115,136,6,150,"乳頭体"]]}],
+  sx:["意識障害（ぼんやり）、眼球運動障害・眼振、ふらつき（3徴がそろわないことも多い）","アルコール多飲、つわり（妊娠悪阻）、低栄養、胃の手術後"],
+  ct:["通常は正常"],
+  mri:["FLAIR/T2・DWI：視床内側、乳頭体、中脳水道周囲、第4脳室底の対称性高信号","乳頭体の造影"],
+  tech:["視床内側・中脳水道周囲・乳頭体を含む薄いスライスで","ビタミン B1 の投与を画像検査で遅らせない"],
+  rep:["典型的な分布の対称性高信号"],
+  ddx:["脳底動脈閉塞（視床梗塞）","浸透圧性脱髄症候群","中毒・代謝性脳症"],
+  techQ:QQ("Wernicke 脳症で病変が出やすい部位を含めるために大切なことは？","視床内側・乳頭体・中脳水道周囲を含む範囲を薄いスライスで撮る",["大脳の頭頂部だけ撮る","頸椎だけ撮る","厚いスライスで撮る"],"病変は小さく、決まった部位に左右対称に出るのが特徴です。"),
+  repQ:RR("アルコール多飲の患者の意識障害。MRI で中脳水道周囲と視床内側に対称性の高信号がある。対応は？","Wernicke 脳症の可能性として速やかに医師へ伝える","ビタミン B1 の早期投与で後遺症を防げる可能性があります。")
+});
+
+C({id:"co-poison", name:"一酸化炭素中毒", reg:"頭部", sev:"crit", alias:"CO中毒 淡蒼球 練炭 遅発性脳症",
+  keys:["意識障害","頭痛","嘔吐・嘔気","めまい・ふらつき","異常行動・記憶障害"],
+  v:[{tpl:"head-vent",m:"T2",wl:"T2強調像",cap:"両側の淡蒼球に左右対称の高信号。",
+      les:`<path d="${GP_R}" fill="#d6d6d6"/><path d="${mirrorX(GP_R)}" fill="#d6d6d6"/>`, ann:[[90,120,6,100,"両側淡蒼球の高信号"]]},
+     {tpl:"head-vent",m:"CT",wl:W.stroke,cap:"CT では両側淡蒼球の低吸収として見えます。",
+      les:`<path d="${GP_R}" fill="#5e5e5e"/><path d="${mirrorX(GP_R)}" fill="#5e5e5e"/>`, ann:[[90,120,6,100,"両側淡蒼球の低吸収"]]}],
+  sx:["頭痛、めまい、嘔吐、意識障害（同じ部屋の複数人が同時に発症）","練炭・ストーブ・火災・車の排気ガス","数週後に認知障害などが出る遅発性脳症"],
+  ct:["両側淡蒼球の低吸収"],
+  mri:["淡蒼球の T2/FLAIR・DWI 高信号","遅発性脳症では大脳白質のびまん性高信号"],
+  tech:["高気圧酸素療法の前後で撮ることがある：時間調整は医師と","パルスオキシメータは CO 中毒では正しく測れないことを知っておく"],
+  rep:["淡蒼球・白質の病変（高気圧酸素療法の判断材料）"],
+  ddx:["低酸素脳症","Wilson 病","メタノール中毒（被殻）"],
+  techQ:QQ("一酸化炭素中毒の患者について正しいのは？","パルスオキシメータは CO 中毒では正しい値を示さないことがある",["SpO2 が正常なら低酸素はない","酸素投与を撮影中は外してよい","CT は必ず正常になる"],"一酸化炭素ヘモグロビンを酸素化ヘモグロビンと区別できず、SpO2 が見かけ上正常になることがあります。"),
+  repQ:RR("火災現場から搬送された意識障害の患者。CT で両側淡蒼球に低吸収がある。対応は？","一酸化炭素中毒を示唆する所見として医師へ伝える","高気圧酸素療法など治療方針に関わります。")
+});
+
+C({id:"ods", name:"浸透圧性脱髄症候群（橋中心髄鞘崩壊症）", reg:"頭部", sev:"crit", alias:"ODS 橋中心髄鞘崩壊 低ナトリウム補正",
+  keys:["意識障害","四肢麻痺","言語障害","嚥下困難・流涎","飲酒歴"],
+  v:[{tpl:"head-post",m:"T2",wl:"T2強調像",cap:"橋の中央に三叉槍状（trident）の高信号。辺縁は保たれています。",
+      les:`<path d="M110 120 Q120 114 130 120 L127 138 Q120 142 113 138Z" fill="#d6d6d6"/><path d="M120 118 L120 130" stroke="{wm}" stroke-width="1.4"/>`,
+      ann:[[120,128,234,104,"橋中央の高信号"]]}],
+  sx:["低ナトリウム血症を急速に補正した数日後の構音障害・嚥下障害・四肢麻痺","アルコール多飲、低栄養、肝移植後"],
+  ct:["描出は困難"],
+  mri:["T2/FLAIR：橋中央の対称性高信号（辺縁は保たれる）","基底核・視床にも出ることがある（橋外髄鞘崩壊）","DWI は早期に高信号"],
+  tech:["橋を含む薄いスライスの T2・DWI","発症直後は所見が遅れて出ることがあり、再検査になることも"],
+  rep:["典型的な分布の高信号"],
+  ddx:["橋梗塞","橋腫瘍","Wernicke 脳症"],
+  techQ:QQ("浸透圧性脱髄症候群の病変が最も出やすい部位は？","橋の中央",["小脳半球の外側","前頭葉の皮質","脊髄円錐"],"急激なナトリウム補正による脱髄が橋の中央に起こりやすい病態です。"),
+  repQ:RR("低ナトリウム血症の治療中の患者が数日後に話しにくくなった。MRI で橋の中央に高信号がある。対応は？","浸透圧性脱髄症候群の可能性として医師へ伝える","補正の速度など治療の見直しにつながります。")
+});
+
+C({id:"chiari", name:"キアリ奇形（I型）", reg:"頭部", sev:"rout", alias:"Chiari 小脳扁桃下垂 脊髄空洞症",
+  keys:["頭痛","頸部痛","しびれ","めまい・ふらつき","無症状（偶然発見）"],
+  v:[{tpl:"head-sag",m:"T2",o:{tonsil:22},wl:"T2強調像 矢状断",cap:"小脳扁桃が大後頭孔より下に尖って下垂（5mm 以上）。脊髄空洞症を合併することがあります。",
+      les:"", ann:[[163,186,234,200,"下垂した小脳扁桃"],[152,180,234,170,"大後頭孔の線"]]}],
+  sx:["咳やいきみで強くなる後頭部痛","手のしびれ・筋力低下（脊髄空洞症の合併）","無症状で偶然見つかることも"],
+  ct:["描出は困難"],
+  mri:["矢状断で小脳扁桃の下端が大後頭孔（basion と opisthion を結ぶ線）より 5mm 以上下","脊髄空洞症の有無（全脊髄）","髄液流の評価に位相コントラスト法"],
+  tech:["正中矢状断を正確に設定（頭の傾きに注意）","空洞症の評価のため頸髄〜胸髄まで撮像範囲を確認"],
+  rep:["（通常は待機的）"],
+  ddx:["低髄液圧症候群（扁桃下垂を伴う）","頭蓋内圧亢進による扁桃ヘルニア（緊急）"],
+  techQ:QQ("キアリ奇形の小脳扁桃の下垂を正しく評価するために大切なことは？","正中矢状断を正確に設定する",["横断だけで評価する","造影する","撮像範囲を頭頂部に限定する"],"頭が傾いていると正中断面がずれ、扁桃の位置を誤って評価します。"),
+  repQ:RR_ROUT("頭痛の精査の MRI で、小脳扁桃が大後頭孔より 7mm 下垂している。脊髄空洞症はない。対応は？","慢性の所見で、通常は待機的に扱います。")
+});
+
+/* ================= 頭頸部 ================= */
+C({id:"optic-neuritis", name:"視神経炎", reg:"頭頸部", sev:"urg", alias:"視神経炎 多発性硬化症 NMOSD 視力低下",
+  keys:["視覚異常・複視","眼の痛み"],
+  v:[{tpl:"face-orbit",m:"STIR",wl:"脂肪抑制T2（STIR）",cap:"右視神経が腫れて高信号。",
+      les:`<path d="M82 92 Q96 108 108 128" stroke="#e6e6e6" stroke-width="4.5" fill="none"/>`, ann:[[96,110,6,132,"視神経の高信号"]]}],
+  sx:["数日で進む片眼の視力低下、眼を動かすと痛む","若年〜中年女性に多い。多発性硬化症・視神経脊髄炎の初発のことも"],
+  ct:["通常は正常"],
+  mri:["脂肪抑制 T2/STIR で視神経の高信号・腫大","造影で視神経の造影","脳の脱髄病変の有無（多発性硬化症の評価）"],
+  tech:["眼窩は脂肪抑制を使い、薄いスライスの冠状断で視神経を評価","眼球を動かさないよう、1点を見つめてもらう"],
+  rep:["（通常は速やかに担当医へ）"],
+  ddx:["虚血性視神経症","視神経鞘髄膜腫","圧迫性視神経症"],
+  techQ:QQ("眼窩の MRI で視神経を評価するときのポイントは？","脂肪抑制を使い、眼球を動かさないよう1点を見つめてもらう",["脂肪抑制は使わない","目をきょろきょろ動かしてもらう","厚いスライスの横断だけ撮る"],"眼窩内は脂肪が多く、脂肪抑制がないと視神経の高信号が埋もれます。眼球運動は動きのアーチファクトの原因です。"),
+  repQ:RR("片眼の視力低下の患者。MRI で視神経が腫れて高信号、脳にも脱髄を疑う病変がある。対応は？","視神経炎・脱髄性疾患の可能性として担当医へ速やかに伝える","早期のステロイド治療などにつながります。",["待機的な所見として翌月の外来まで伝えない","患者さんに多発性硬化症と説明する","技師の判断で脊髄 MRI を追加する"])
+});
+
+C({id:"orbital-cellulitis", name:"眼窩蜂窩織炎・骨膜下膿瘍", reg:"頭頸部", sev:"crit", alias:"眼窩感染 副鼻腔炎 眼球突出",
+  keys:["眼周囲の腫れ","眼の痛み","視覚異常・複視","発熱","顔面痛・鼻閉"],
+  v:[{tpl:"face-orbit",m:"CTC",wl:W.med,cap:"右篩骨洞の混濁と、眼窩内側壁に沿ったレンズ状の膿瘍（骨膜下膿瘍）。眼球が外側・前方へ押されています。",
+      les:`<rect x="102" y="50" width="17" height="68" fill="{soft}"/><path d="M100 62 Q90 82 100 104 Q104 82 100 62Z" fill="{fluid}" stroke="#c8c8c8" stroke-width="1.6"/><ellipse cx="80" cy="40" rx="20" ry="6" fill="{soft}"/>`,
+      ann:[[96,82,6,120,"骨膜下膿瘍"],[110,70,234,26,"篩骨洞の混濁"],[80,40,6,22,"眼瞼の腫れ"]]}],
+  sx:["眼のまわりの腫れ・赤み、眼の痛み、発熱","眼球突出、眼が動かしにくい（複視）、視力低下は重症のサイン","小児では副鼻腔炎からの波及が多い"],
+  ct:["眼窩隔膜前（眼瞼）か後（眼窩内）かの区別","骨膜下膿瘍：眼窩内側壁に沿うレンズ状の液体","副鼻腔炎、海綿静脈洞血栓症の合併"],
+  mri:["頭蓋内合併症（膿瘍・静脈洞血栓）の評価"],
+  tech:["造影 CT の冠状断で膿瘍の位置と大きさを評価","小児では被ばくに配慮しつつ、冠状断再構成を"],
+  rep:["骨膜下膿瘍・眼窩内膿瘍","海綿静脈洞・頭蓋内への波及"],
+  ddx:["眼窩隔膜前蜂窩織炎（眼瞼だけ）","眼窩偽腫瘍","甲状腺眼症"],
+  techQ:QQ("眼窩の感染で、膿瘍の位置と大きさを評価しやすい再構成は？","造影 CT の冠状断",["肺野条件の横断","骨条件の矢状断だけ","MIP"],"眼窩内側壁に沿う膿瘍は冠状断で広がりがよく分かります。"),
+  repQ:RR("副鼻腔炎の小児の眼の腫れ。造影 CT で眼窩内側に膿瘍があり、眼球が前方に押されている。対応は？","視力障害につながりうる所見として直ちに医師へ伝える","手術（ドレナージ）が必要になることがあります。")
+});
+
+C({id:"nasal-fx", name:"鼻骨骨折", reg:"頭頸部", sev:"rout", alias:"鼻骨 顔面外傷",
+  keys:["顔面外傷","頭部外傷","顔面痛・鼻閉"],
+  v:[{tpl:"face-orbit",m:"CTB",wl:W.bone,cap:"右鼻骨の骨折と、内側へのずれ。",
+      les:`<path d="M108 40 Q114 32 118 30" stroke="{soft}" stroke-width="5" fill="none"/><path d="M110 44 Q115 38 119 34" stroke="{bone}" stroke-width="4" fill="none"/><path d="M112 37 L116 41" stroke="#000" stroke-width="1.8"/>`,
+      ann:[[114,38,6,22,"鼻骨の骨折とずれ"]]}],
+  sx:["顔面打撲後の鼻の腫れ・変形、鼻出血"],
+  ct:["鼻骨の骨折線・ずれ、鼻中隔の骨折・血腫","周囲の顔面骨（上顎骨前頭突起、眼窩）の骨折"],
+  mri:["通常行わない"],
+  tech:["骨条件の薄いスライス、3D 再構成で変形を評価","顔面骨全体を含めて撮影"],
+  rep:["鼻中隔血腫（放置すると軟骨壊死）"],
+  ddx:["正常の縫合線","古い骨折"],
+  techQ:QQ("顔面外傷で鼻骨骨折を評価するときに役立つ再構成は？","骨条件の薄いスライスと 3D 再構成",["脳条件の厚いスライス","肺野条件","造影 MRI"],"鼻骨は薄く小さい骨で、薄いスライスと立体像で変形が分かりやすくなります。"),
+  repQ:RR_ROUT("顔面打撲の CT で、ずれの少ない鼻骨骨折だけがある。患者の状態は安定している。対応は？","単独の鼻骨骨折は待機的な所見です。")
+});
+
+C({id:"zygoma-fx", name:"頬骨骨折（頬骨上顎骨複合体骨折）", reg:"頭頸部", sev:"urg", alias:"三脚骨折 頬骨弓 ZMC",
+  keys:["顔面外傷","頭部外傷","視覚異常・複視","開口障害"],
+  v:[{tpl:"face-max",m:"CTB",wl:W.bone,cap:"右頬骨弓と上顎洞前壁・外側壁の骨折。上顎洞内に血液の液面。",
+      les:`<path d="M38 98 L44 104" stroke="#000" stroke-width="2.4"/><path d="M58 64 L64 70" stroke="#000" stroke-width="2.4"/><path d="M55 92 L60 98" stroke="#000" stroke-width="2.2"/><path d="M57 104 L103 104 L102 120 Q100 130 90 130 L66 128 Q56 126 56 116Z" fill="{fluid}"/>`,
+      ann:[[41,101,6,80,"頬骨弓の骨折"],[61,67,6,40,"上顎洞前壁の骨折"],[80,116,6,150,"上顎洞内の血液"]]}],
+  sx:["頬の平坦化・腫れ、開口障害、頬のしびれ（眼窩下神経）","複視（眼窩底の骨折を伴う場合）"],
+  ct:["頬骨の周囲4か所（頬骨弓・眼窩外側壁・眼窩下縁/眼窩底・上顎洞前外側壁）の骨折","上顎洞の血液"],
+  mri:["通常行わない"],
+  tech:["軸位・冠状断・3D 再構成で骨片の位置関係を評価","眼窩底の評価に冠状断が必須"],
+  rep:["眼窩内への骨片・筋の嵌頓、視神経管の骨折"],
+  ddx:["正常の縫合線","単独の頬骨弓骨折"],
+  techQ:QQ("頬骨上顎骨複合体骨折の評価で必須の再構成は？","冠状断と 3D 再構成",["肺野条件","脳条件だけ","矢状断の脊椎"],"眼窩底や骨片の回転は冠状断と立体像で分かりやすくなります。"),
+  repQ:RR("顔面外傷の CT で頬骨骨折に加え、眼窩外側壁の骨片が眼窩内に入り込み、視力低下を訴えている。対応は？",V5_NOW,"視神経・眼球の障害は緊急の対応が必要です。")
+});
+
+C({id:"mandible-fx", name:"下顎骨骨折", reg:"頭頸部", sev:"urg", alias:"下顎骨 オトガイ 関節突起 咬合異常",
+  keys:["顔面外傷","開口障害","頭部外傷"],
+  v:[{tpl:"neck",m:"CTB",wl:W.bone,cap:"下顎骨の左傍正中部と右の角部に骨折線。下顎骨は2か所以上で折れることが多い。",
+      les:`<path d="M146 30 L150 44" stroke="#000" stroke-width="2.6"/><path d="M52 66 L62 72" stroke="#000" stroke-width="2.6"/>`,
+      ann:[[148,37,234,30,"傍正中部の骨折"],[56,69,6,40,"角部の骨折"]]}],
+  sx:["顎の痛み、噛み合わせの異常、口が開かない","下唇・オトガイのしびれ"],
+  ct:["骨折線（2か所以上が多い：オトガイ部＋反対側の角部・関節突起など）","歯の損傷、関節突起の脱臼"],
+  mri:["通常行わない"],
+  tech:["3D 再構成・パノラマ様の再構成（curved MPR）で全体を評価","関節突起まで撮像範囲に含める"],
+  rep:["気道の閉塞（両側骨折で舌が後方へ落ちる）"],
+  ddx:["歯根・下顎管の正常像"],
+  techQ:QQ("下顎骨骨折の全体像を把握しやすい再構成は？","3D 再構成やパノラマ様の曲面再構成",["肺野条件","造影 CT","脳条件の横断だけ"],"下顎骨は弓状の形で、横断だけでは骨折の連続性が分かりにくい構造です。"),
+  repQ:RR("顔面外傷の患者。下顎骨の両側に骨折があり、撮影中に呼吸が苦しそうになった。対応は？","気道閉塞の危険として撮影を中断し直ちに医師を呼ぶ","両側骨折では舌根が落ち込み、気道が狭くなることがあります。",["撮影を最後まで続ける","仰臥位のまま待ってもらう","口を大きく開けてもらう"])
+});
+
+C({id:"ludwig", name:"口底蜂窩織炎（Ludwig angina）", reg:"頭頸部", sev:"crit", alias:"Ludwig 顎下隙 歯性感染 気道閉塞",
+  keys:["頸部のしこり・腫れ","開口障害","嚥下困難・流涎","発熱","呼吸困難","免疫低下・糖尿病"],
+  v:[{tpl:"neck",m:"CTC",wl:W.med,cap:"口底・顎下部が広く腫れ、脂肪の濃度上昇と液体・ガス。舌が押し上げられ気道が狭くなっています。",
+      les:`<ellipse cx="120" cy="64" rx="46" ry="22" fill="#5c5c5c"/>${dotsF([[104,60],[132,56],[118,70],[142,66]],2,"#000")}<ellipse cx="120" cy="108" rx="9" ry="4" fill="#000"/>`,
+      ann:[[104,60,6,40,"口底の液体とガス"],[120,108,234,84,"狭くなった気道"]]}],
+  sx:["下あごの下の硬い腫れ、口が開かない、よだれ","発熱、話しにくい、呼吸が苦しい","虫歯・歯の感染（下顎大臼歯）から広がる"],
+  ct:["舌下隙・顎下隙の蜂窩織炎、膿瘍、ガス","気道の狭小化","縦隔への進展"],
+  mri:["気道リスクのため通常は行わない"],
+  tech:["撮像範囲は頭蓋底〜縦隔まで","仰臥位で窒息の危険：撮影の可否・体位は医師判断、医師同席と気道確保の準備"],
+  rep:["気道の狭小化","縦隔への進展、ガス産生"],
+  ddx:["歯性膿瘍（限局）","唾石による顎下腺炎"],
+  techQ:QQ("口底蜂窩織炎の患者の CT 撮影で正しいのは？","気道確保の準備をし、医師の判断・同席のもとで撮影する",["一人で長い息止めをさせて撮る","首を強く伸展させる","撮影後に一人で待合室へ戻す"],"気道が急に閉塞する危険がある疾患です。"),
+  repQ:RR("口底の腫れの患者を撮影中、よだれが増えて息苦しさを訴えた。対応は？","ただちに撮影を中止して医師を呼ぶ","気道閉塞が差し迫っているサインです。",["撮影を最後まで続ける","仰臥位のまま待たせる","水を飲んでもらう"])
+});
+
+C({id:"thyroid-ca", name:"甲状腺癌", reg:"頭頸部", sev:"rout", alias:"甲状腺乳頭癌 甲状腺結節 石灰化 リンパ節転移",
+  keys:["頸部のしこり・腫れ","無症状（偶然発見）","嚥下困難・流涎"],
+  v:[{tpl:"neck-low",m:"CTC",wl:W.med,cap:"甲状腺右葉の低吸収の結節と内部の細かい石灰化。同側の頸部リンパ節にも石灰化を伴う腫大。",
+      les:`<circle cx="96" cy="100" r="8" fill="#7a7a7a"/>${dotsF([[94,98],[98,103],[96,96]],1.2,"#f0f0f0")}<ellipse cx="60" cy="132" rx="6" ry="7" fill="#9a9a9a"/><circle cx="60" cy="132" r="1.4" fill="#f0f0f0"/>`,
+      ann:[[96,100,6,60,"石灰化を伴う結節"],[60,132,6,176,"転移リンパ節"]]}],
+  sx:["首のしこり（多くは無症状）","嗄声（反回神経浸潤）、嚥下困難"],
+  ct:["甲状腺の低吸収結節、微細石灰化","リンパ節転移（石灰化・嚢胞変化）","気管・食道・反回神経への浸潤の評価"],
+  mri:["浸潤評価に使われることがある"],
+  tech:["甲状腺の評価は超音波が中心。CT は進展範囲・リンパ節の評価","ヨード造影剤は放射性ヨード治療の予定に影響することがあり、使用は医師と確認"],
+  rep:["気管浸潤・気道狭窄"],
+  ddx:["腺腫様甲状腺腫","濾胞性腫瘍","甲状腺炎"],
+  techQ:QQ("甲状腺癌の患者で CT のヨード造影剤を使うときに確認したいことは？","放射性ヨード治療の予定があるかを医師に確認する",["確認は不要","造影剤は必ず倍量にする","甲状腺癌では造影は禁忌である"],"ヨード造影剤は放射性ヨードの取り込みを一時的に低下させることがあります。"),
+  repQ:RR_ROUT("健診の頸部 CT で甲状腺右葉に石灰化を伴う結節がある。患者は無症状。対応は？","待機的な所見です。精査（超音波など）につながるよう確実に報告します。")
+});
+
+C({id:"fishbone", name:"魚骨異物（咽頭・食道）", reg:"頭頸部", sev:"urg", alias:"魚の骨 食道異物 下咽頭 穿孔",
+  keys:["咽頭痛","嚥下困難・流涎","胸痛","頸部痛"],
+  v:[{tpl:"neck-low",m:"CT",wl:W.med,cap:"食道入口部に線状の高吸収（魚骨）。周囲の軟部組織がわずかに腫れています。",
+      les:`<ellipse cx="126" cy="120" rx="11" ry="8" fill="#757575"/><path d="M118 118 L134 123" stroke="#e8e8e8" stroke-width="1.8"/>`,
+      ann:[[126,120,234,104,"線状の高吸収（魚骨）"]]}],
+  sx:["魚を食べたあとののどの痛み・異物感、飲み込むと痛い","胸痛・発熱は穿孔や縦隔炎のサイン"],
+  ct:["線状の高吸収（魚種により写りにくいことも）","周囲の腫れ、膿瘍、縦隔気腫（穿孔）"],
+  mri:["通常行わない"],
+  tech:["薄いスライス（1mm 前後）で撮り、再構成で骨の向きを確認","範囲は咽頭〜胃まで（下へ移動していることがある）","造影は穿孔・膿瘍が疑われる場合に医師判断で"],
+  rep:["穿孔（縦隔気腫・膿瘍）","大血管に近い異物"],
+  ddx:["甲状軟骨・輪状軟骨の石灰化","茎状突起"],
+  techQ:QQ("魚骨異物を CT で探すときのポイントは？","薄いスライスで撮り、咽頭から胃まで範囲を含める",["厚いスライスで頸部だけ撮る","造影剤を必ず飲ませる","肺野条件だけで見る"],"魚骨は細く、厚いスライスでは見えにくくなります。下へ移動していることもあります。"),
+  repQ:RR("魚骨異物の CT で、食道の骨の周りにガスと液体があり、縦隔にもガスがある。対応は？","穿孔の可能性として直ちに医師へ伝える","食道穿孔は縦隔炎につながる重篤な合併症です。")
+});
+
+C({id:"cervical-lymphoma", name:"頸部リンパ節腫大（悪性リンパ腫）", reg:"頭頸部", sev:"rout", alias:"悪性リンパ腫 リンパ節腫大 頸部腫瘤",
+  keys:["頸部のしこり・腫れ","発熱","体重減少","倦怠感"],
+  v:[{tpl:"neck-low",m:"CTC",wl:W.med,cap:"両側の頸部に、内部が均一な腫大リンパ節が多発しています（壊死や石灰化が目立たない）。",
+      les:`<ellipse cx="58" cy="126" rx="9" ry="10" fill="#959595"/><ellipse cx="56" cy="148" rx="8" ry="9" fill="#959595"/><ellipse cx="184" cy="128" rx="9" ry="10" fill="#959595"/><ellipse cx="186" cy="150" rx="7" ry="8" fill="#959595"/>`,
+      ann:[[58,126,6,176,"均一な腫大リンパ節"],[184,128,234,176,"両側に多発"]]}],
+  sx:["痛みのない首のしこり（数週〜数か月で大きくなる）","発熱、寝汗、体重減少（B 症状）"],
+  ct:["均一な腫大リンパ節が多発・両側性","病期診断のため頸部〜骨盤の造影 CT、PET-CT"],
+  mri:["必要に応じて"],
+  tech:["病期診断は頸部から骨盤まで連続して撮る","治療効果判定のため同じ条件で比較"],
+  rep:["気道・上大静脈の圧迫"],
+  ddx:["転移性リンパ節（壊死・原発巣あり）","結核性リンパ節炎","反応性リンパ節腫大"],
+  techQ:QQ("悪性リンパ腫の病期診断の造影 CT で大切な撮像範囲は？","頸部から骨盤まで連続して撮る",["頸部だけ","頭部だけ","胸部だけ"],"リンパ腫は全身のリンパ節や臓器に病変が出るため、全体の評価が必要です。"),
+  repQ:RR("悪性リンパ腫の患者の CT で、縦隔の腫瘤が気管を強く圧迫して細くなっている。対応は？","気道狭窄として医師へ伝える","鎮静や体位で急に気道が閉塞することがあります。")
+});
+
+C({id:"mastoiditis", name:"急性乳様突起炎", reg:"頭頸部", sev:"urg", alias:"乳突洞炎 中耳炎 骨膜下膿瘍 S状静脈洞血栓",
+  keys:["耳の痛み・耳後部の腫れ","発熱","頭痛"],
+  v:[{tpl:"head-post",m:"CTC",wl:W.med,cap:"右乳突蜂巣の混濁と、乳突部の外側にできた骨膜下膿瘍。",
+      les:`<ellipse cx="50" cy="154" rx="11" ry="10" fill="#686868"/><ellipse cx="26" cy="160" rx="6" ry="12" fill="{fluid}" stroke="#c8c8c8" stroke-width="1.6"/>`,
+      ann:[[50,154,6,120,"乳突蜂巣の混濁"],[26,160,6,200,"骨膜下膿瘍"]]}],
+  sx:["中耳炎のあとの耳の後ろの腫れ・赤み・痛み、耳介が前に押し出される","発熱。小児に多い"],
+  ct:["乳突蜂巣の混濁、隔壁の破壊（融合性乳様突起炎）","骨膜下膿瘍、硬膜外膿瘍","S 状静脈洞血栓症"],
+  mri:["頭蓋内合併症（膿瘍・静脈洞血栓）の評価"],
+  tech:["側頭骨は薄いスライスの骨条件で、左右を比較","合併症の評価に造影（静脈洞が造影される時相）を医師と相談"],
+  rep:["頭蓋内への波及（膿瘍・静脈洞血栓）"],
+  ddx:["単純な中耳炎（滲出液のみ）","真珠腫"],
+  techQ:QQ("側頭骨（乳突部）の CT の基本として正しいのは？","薄いスライスの骨条件で左右を比較できるように撮る",["厚いスライスの脳条件だけ","肺野条件","片側だけ撮る"],"小さな骨の破壊を見るには薄いスライスの骨条件が必要です。"),
+  repQ:RR("乳様突起炎の小児の造影 CT で、S 状静脈洞に造影欠損がある。対応は？","静脈洞血栓症の合併として医師へ伝える","頭蓋内合併症は治療方針を変える重要な所見です。")
+});
+
+/* ================= 脊椎 ================= */
+C({id:"csm", name:"頸椎症性脊髄症", reg:"脊椎", sev:"rout", alias:"頸椎症 脊髄症 手のしびれ 巧緻運動障害",
+  keys:["しびれ","歩行障害","頸部痛","高齢者"],
+  v:[{tpl:"spine-c",m:"T2",wl:"T2強調像 矢状断",cap:"C4/5・C5/6 の椎間板膨隆と骨棘で脊柱管が狭くなり、脊髄が圧迫されて内部に小さな高信号。",
+      les:`<path d="M108 129 Q122 135 108 141Z" fill="{disc}"/><path d="M108 155 Q122 161 108 167Z" fill="{disc}"/><path d="M142 130 Q132 135 142 140Z" fill="{lig}"/><ellipse cx="127" cy="148" rx="2.6" ry="5" fill="#e6e6e6"/>`,
+      ann:[[115,135,6,96,"椎間板の膨隆・骨棘"],[127,148,234,146,"脊髄内の高信号"]]}],
+  sx:["手のしびれ、箸が使いにくい・ボタンがかけにくい（巧緻運動障害）","歩行障害（足がもつれる）、排尿障害"],
+  ct:["骨棘、後縦靱帯骨化の有無","脊柱管の前後径"],
+  mri:["T2 矢状断・横断で脊髄の圧迫と髄内高信号","多椎間の評価"],
+  tech:["横断は狭窄のある椎間に平行に","転倒で急に悪化しうるため移動時に注意"],
+  rep:["急な四肢麻痺の進行"],
+  ddx:["多発性硬化症・脊髄炎","筋萎縮性側索硬化症","脊髄腫瘍"],
+  techQ:QQ("頸椎症性脊髄症の MRI で横断像を設定するときのポイントは？","狭窄のある椎間板に平行に設定する",["常に寝台に垂直に設定する","腰椎の高さに設定する","冠状断だけで評価する"],"椎間ごとに角度が違うため、平行に設定しないと圧迫の程度を誤ります。"),
+  repQ:RR_ROUT("手のしびれの精査の頸椎 MRI で、多椎間の狭窄と軽い髄内高信号がある。症状は以前と変わらない。対応は？","慢性の所見で、待機的に扱います。")
+});
+
+C({id:"opll", name:"後縦靱帯骨化症", reg:"脊椎", sev:"rout", alias:"OPLL 頸椎 脊柱管狭窄 指定難病",
+  keys:["しびれ","歩行障害","頸部痛","転倒"],
+  v:[{tpl:"spine-c",m:"CTB",wl:W.bone,cap:"C3〜C6 の椎体後面に沿って連続する板状の骨化。脊柱管が狭くなっています。",
+      les:`<path d="M109 88 L115 88 L116 186 L109 186Z" fill="{bone}"/>`, ann:[[112,136,234,116,"後縦靱帯の骨化"]]}],
+  sx:["手足のしびれ、歩行障害","軽い転倒で急に脊髄損傷になることがある","日本人に多い"],
+  ct:["椎体後面に沿った骨化（連続型・分節型・混合型）","脊柱管の狭窄率"],
+  mri:["脊髄の圧迫と髄内信号変化（骨化自体は低信号で見えにくい）"],
+  tech:["骨化の評価は CT（矢状断・横断）が最も分かりやすい","移動・体位変換で頸部を強く曲げ伸ばししない"],
+  rep:["外傷後の急な麻痺（非骨傷性頸髄損傷）"],
+  ddx:["椎間板ヘルニア","骨棘"],
+  techQ:QQ("後縦靱帯骨化症の骨化の広がりを評価するのに最も適した検査は？","CT の矢状断・横断（骨条件）",["MRI の T2 横断だけ","単純 X 線の正面像だけ","DWI"],"骨化は CT で白く明瞭に写り、MRI では黒く見えにくいことがあります。"),
+  repQ:RR_ROUT("頸椎 CT で後縦靱帯骨化があり、脊柱管が軽度に狭い。症状の変化はない。対応は？","慢性の所見で、待機的に扱います。")
+});
+
+C({id:"spondylolisthesis", name:"腰椎分離すべり症", reg:"脊椎", sev:"rout", alias:"分離症 すべり症 L5 関節突起間部 スポーツ",
+  keys:["腰痛","下肢のしびれ・痛み"],
+  v:[{tpl:"spine-l",m:"CTB",wl:W.bone,cap:"L5 の関節突起間部（椎弓の付け根）の骨の途絶（分離）と、L5 の前方へのすべり。",
+      les:`<rect x="64" y="178" width="60" height="32" fill="{soft}"/><path d="${VB(178)}" transform="translate(-9,0)" fill="{marrow}" stroke="{bone}" stroke-width="2.2"/><rect x="115" y="178" width="13" height="32" fill="{csf}"/><path d="M158 190 L164 196" stroke="#000" stroke-width="2.4"/>`,
+      ann:[[90,194,6,180,"L5 の前方すべり"],[161,193,234,204,"関節突起間部の分離"]]}],
+  sx:["腰痛（運動時・反らすと痛い）","スポーツをする若年者に多い（疲労骨折）","すべりが進むと下肢のしびれ・痛み"],
+  ct:["関節突起間部の骨の途絶（横断・斜位の再構成）","すべりの程度（Meyerding 分類）"],
+  mri:["早期の疲労骨折は STIR で椎弓根〜関節突起間部の骨髄浮腫","神経根の圧迫"],
+  tech:["CT は薄いスライスで、関節突起間部に沿った斜位の再構成が有用","若年者の早期診断には MRI（STIR）を検討"],
+  rep:["（通常は待機的）"],
+  ddx:["変性すべり症（分離なし、高齢者）","椎弓の正常な骨端線"],
+  techQ:QQ("若年者の腰椎分離症（疲労骨折）を早期に見つけるのに有用な撮像は？","MRI の STIR（骨髄浮腫を見る）",["単純 X 線の正面像だけ","頭部 CT","腹部超音波"],"骨折線ができる前の段階でも、骨髄浮腫として STIR で検出できます。"),
+  repQ:RR_ROUT("腰痛の中学生。CT で L5 の分離があり、軽いすべりがある。神経症状はない。対応は？","待機的な所見です。")
+});
+
+C({id:"aas", name:"環軸椎亜脱臼（関節リウマチ）", reg:"脊椎", sev:"urg", alias:"環軸椎 関節リウマチ ADI パンヌス",
+  keys:["頸部痛","しびれ","四肢麻痺","関節の腫れ・熱感"],
+  v:[{tpl:"spine-c",m:"CTB",wl:W.bone,cap:"環椎前弓と歯突起の間（ADI）が広がり、環椎が前方へずれています。歯突起の周囲に軟部組織（パンヌス）。",
+      les:`<ellipse cx="80" cy="40" rx="7" ry="9" fill="{soft}"/><ellipse cx="68" cy="40" rx="6" ry="8" fill="{marrow}" stroke="{bone}" stroke-width="2"/><ellipse cx="98" cy="28" rx="9" ry="13" fill="#6a6a6a" opacity="0.8"/>`,
+      ann:[[78,40,6,40,"広がった環椎歯突起間距離"],[106,28,234,40,"歯突起周囲のパンヌス"]]}],
+  sx:["関節リウマチの患者の後頭部・首の痛み","手足のしびれ・脱力（脊髄の圧迫）"],
+  ct:["環椎歯突起間距離（ADI）の拡大（成人で 3mm 超）","歯突起の侵食、垂直性亜脱臼"],
+  mri:["パンヌス、脊髄の圧迫と髄内信号"],
+  tech:["頸部を強く曲げない（前屈で亜脱臼が悪化）","気管挿管・体位変換の際の注意として医師と共有"],
+  rep:["脊髄の圧迫"],
+  ddx:["歯突起骨折","先天性の歯突起形成異常"],
+  techQ:QQ("関節リウマチで環軸椎亜脱臼がある患者の撮影で注意することは？","頸部を強く前屈させない",["頸部を大きく前後に動かして位置合わせする","枕を高くして首を曲げる","頸椎カラーは必ず外す"],"前屈で環椎がさらに前にずれ、脊髄が圧迫されることがあります。"),
+  repQ:RR("関節リウマチの患者の頸椎 CT・MRI で、環軸椎の亜脱臼が強く脊髄が圧迫されている。最近手がしびれるという。対応は？","脊髄圧迫の所見として医師へ伝える","手術の検討や、移動・挿管時の注意につながります。")
+});
+
+C({id:"spinal-inf", name:"脊髄梗塞", reg:"脊椎", sev:"crit", alias:"前脊髄動脈症候群 対麻痺 大動脈術後",
+  keys:["四肢麻痺","しびれ","背部痛","排尿・排便障害","頸部痛"],
+  v:[{tpl:"spine-c",m:"T2",wl:"T2強調像 矢状断",cap:"脊髄の前方に、縦に長く伸びる鉛筆状の高信号（前脊髄動脈領域）。",
+      les:`<path d="M123 96 L123 196" stroke="#e6e6e6" stroke-width="3"/>`, ann:[[123,150,234,146,"縦に長い前方の高信号"]]}],
+  sx:["突然の背部痛・頸部痛に続く四肢・両下肢の麻痺","痛みや温度の感覚は低下するが、触覚・振動覚は保たれる（前脊髄動脈症候群）","大動脈の手術・解離のあとに起こることも"],
+  ct:["描出困難（大動脈解離の評価に CT）"],
+  mri:["T2：脊髄前方の縦長の高信号（横断で owl eyes）","DWI 高信号","椎体梗塞を伴うことがある"],
+  tech:["DWI（脊髄）を含める","大動脈解離が原因のことがあり、CT の要否を医師と相談"],
+  rep:["脊髄梗塞を疑う所見","大動脈解離の合併"],
+  ddx:["脊髄炎（横断性脊髄炎）","脊髄硬膜外血腫","脊髄圧迫"],
+  techQ:QQ("脊髄梗塞の早期診断に役立つ撮像は？","脊髄の拡散強調像（DWI）",["頭部 CT だけ","腰椎の単純 X 線","T1 強調像だけ"],"梗塞は DWI で早期に高信号になります。"),
+  repQ:RR("突然の背部痛のあと両下肢が動かなくなった患者。MRI で胸髄に縦長の前方の高信号がある。対応は？",V5_NOW,"脊髄梗塞のほか、原因として大動脈解離の評価が必要です。")
+});
+
+C({id:"spinal-tumor", name:"脊髄腫瘍（硬膜内髄外腫瘍）", reg:"脊椎", sev:"urg", alias:"神経鞘腫 髄膜腫 脊髄圧迫",
+  keys:["しびれ","頸部痛","背部痛","歩行障害","四肢麻痺"],
+  v:[{tpl:"spine-c",m:"T1C",wl:"造影T1強調像 矢状断",cap:"C4〜C5 の脊柱管内、脊髄の外側に造影される楕円形の腫瘍。脊髄が前方へ押されています。",
+      les:`<ellipse cx="137" cy="132" rx="5" ry="13" fill="#d8d8d8"/><path d="M121 118 Q118 132 121 146" stroke="{csf}" stroke-width="3" fill="none"/>`,
+      ann:[[137,132,234,116,"造影される腫瘍"],[121,132,6,120,"押された脊髄"]]}],
+  sx:["ゆっくり進む手足のしびれ・脱力、首や背中の痛み","夜間に強い痛み"],
+  ct:["神経孔の拡大（神経鞘腫のダンベル型）、石灰化（髄膜腫）"],
+  mri:["硬膜内・髄外の腫瘤（脊髄との間に髄液の三日月：capping）","神経鞘腫：T2 高信号・嚢胞変化、髄膜腫：dural tail"],
+  tech:["造影前後の T1 を同じ断面で","矢状断と横断の両方で脊髄との関係を評価"],
+  rep:["脊髄の強い圧迫、急な麻痺の進行"],
+  ddx:["髄内腫瘍（上衣腫・星細胞腫）","硬膜外腫瘍（転移）","くも膜嚢胞"],
+  techQ:QQ("脊髄腫瘍の造影 MRI で大切なことは？","造影前後の T1 を同じ断面・条件で撮る",["造影後だけ撮る","造影前と別の断面で撮る","T2 は撮らない"],"造影効果は造影前との比較で判断します。"),
+  repQ:RR("脊髄腫瘍の患者。MRI で腫瘍が脊髄を強く圧迫し、最近急に歩けなくなったという。対応は？","急速に進む脊髄圧迫として速やかに医師へ伝える","麻痺が完成する前の治療が重要です。")
+});
+
+C({id:"dens-fx", name:"歯突起骨折", reg:"脊椎", sev:"crit", alias:"軸椎骨折 C2 高齢者 転倒",
+  keys:["頸部痛","転倒","高齢者","四肢麻痺"],
+  v:[{tpl:"spine-c",m:"CTB",wl:W.bone,cap:"歯突起の基部を横切る骨折線（II 型）。歯突起がわずかに後方へずれています。",
+      les:`<rect x="88" y="18" width="16" height="27" rx="7" fill="{soft}"/><rect x="91" y="17" width="16" height="27" rx="7" fill="{marrow}" stroke="{bone}" stroke-width="2"/><path d="M87 45 L108 42" stroke="#000" stroke-width="2.4"/>`,
+      ann:[[98,44,6,58,"歯突起基部の骨折線"],[99,28,6,14,"後方へずれた歯突起"]]}],
+  sx:["高齢者の転倒後の首の痛み（神経症状がないことも多い）","若年者では交通事故など高エネルギー外傷"],
+  ct:["歯突起の骨折線（I〜III 型）、転位","矢状断・冠状断の再構成が必須"],
+  mri:["脊髄損傷、靱帯損傷"],
+  tech:["頸椎カラーを外さず、軸を保って複数人で移動","横断だけでは水平な骨折線を見逃しやすい：矢状断・冠状断を必ず作る"],
+  rep:["歯突起骨折（不安定性）","脊髄圧迫"],
+  ddx:["歯突起骨（os odontoideum）","正常の軟骨結合（小児）"],
+  techQ:QQ("歯突起骨折を見逃さないために必須の再構成は？","矢状断と冠状断",["肺野条件の横断","脳条件の横断だけ","MIP"],"歯突起基部の骨折線は横断面と平行で、横断像だけでは写りにくくなります。"),
+  repQ:RR("転倒した高齢者の頸椎 CT で、歯突起の基部に骨折線があり後方へずれている。対応は？",V5_NOW,"不安定な骨折で、動きによって脊髄損傷を起こす危険があります。")
+});
+
+C({id:"syrinx", name:"脊髄空洞症", reg:"脊椎", sev:"rout", alias:"脊髄空洞 キアリ 宙吊り型感覚障害",
+  keys:["しびれ","頸部痛","四肢麻痺"],
+  v:[{tpl:"spine-c",m:"T2",wl:"T2強調像 矢状断",cap:"頸髄の中に、髄液と同じ信号の縦長の空洞。",
+      les:`<ellipse cx="127" cy="140" rx="3.4" ry="52" fill="#f0f0f0"/>`, ann:[[127,140,234,146,"脊髄内の空洞"]]}],
+  sx:["肩から腕の痛み・温度感覚の低下（やけどに気づかない）","手の筋力低下・筋萎縮"],
+  ct:["描出困難"],
+  mri:["脊髄内に髄液と同じ信号の空洞","原因検索：キアリ奇形、脊髄腫瘍、外傷・癒着"],
+  tech:["原因検索のため頭蓋頸椎移行部〜空洞の下端まで撮る","腫瘍の除外に造影を検討（医師判断）"],
+  rep:["（通常は待機的）"],
+  ddx:["中心管の軽い拡張（正常変異）","髄内腫瘍に伴う嚢胞"],
+  techQ:QQ("脊髄空洞症の MRI で原因を調べるために含めるべき範囲は？","頭蓋頸椎移行部から空洞の下端まで",["腰椎だけ","頭頂部だけ","空洞の中央だけ"],"キアリ奇形や腫瘍など、原因が空洞から離れた場所にあることがあります。"),
+  repQ:RR_ROUT("しびれの精査の頸椎 MRI で脊髄空洞症とキアリ奇形がある。症状は以前と変わらない。対応は？","慢性の所見で、待機的に扱います。")
+});
+
+</script>
+<script>/* data-v05-b.js */
+/* v0.5 追加症例（2）胸部・骨関節 */
+const EFF_R5 = "M27 126 Q30 170 70 180 Q96 180 110 166 Q80 166 56 156 Q36 146 30 120Z";
+
+/* ================= 胸部 ================= */
+C({id:"ami-ct", name:"急性心筋梗塞（造影CTでの所見）", reg:"胸部", sev:"crit", alias:"心筋梗塞 ACS 冠動脈 心筋造影不良 心電図",
+  keys:["胸痛","呼吸困難","失神","心房細動・心疾患","高血圧","喫煙歴"],
+  v:[{tpl:"chest-heart",m:"CTC",wl:W.med,cap:"左心室の側壁〜前壁で、心筋の内側（心内膜下）が帯状に造影されにくくなっています（心筋虚血）。胸痛の精査 CT で偶然見つかることもあります。",
+      les:`<path d="M152 106 Q174 112 172 140" stroke="#555" stroke-width="5" fill="none"/>`, ann:[[170,124,234,120,"心内膜下の造影不良"]]}],
+  sx:["胸の圧迫感・痛み（肩・あご・腕への放散）、冷や汗","高齢者・糖尿病では症状がはっきりしないことも","診断は心電図・血液検査・心エコーが中心"],
+  ct:["造影 CT で心筋の造影不良（心内膜下〜貫壁性）","冠動脈 CTA で狭窄・閉塞","合併症：心室中隔穿孔、心破裂（心嚢液）、左室内血栓"],
+  mri:["遅延造影で梗塞範囲（亜急性期以降）"],
+  tech:["胸痛の CT（解離・肺塞栓の評価）でも心筋の造影ムラに注目","心電図同期の有無で心筋の見え方が変わる"],
+  rep:["心筋の造影不良（ACS の可能性）","心嚢液の出現（心破裂の可能性）"],
+  ddx:["心電図非同期によるモーションアーチファクト","陳旧性梗塞（壁が薄く脂肪変性）"],
+  techQ:QQ("胸痛の患者の造影 CT で、技師として注目したい心臓の所見は？","左室心筋の造影ムラ（造影不良）",["肋骨の数","乳腺の形","皮下脂肪の厚さ"],"大動脈解離や肺塞栓を調べる CT でも、急性心筋梗塞が隠れていることがあります。"),
+  repQ:RR("胸痛の患者の造影 CT。大動脈解離はないが、左室の側壁に造影不良がある。対応は？","急性冠症候群の可能性として直ちに医師へ伝える","心筋梗塞は時間とともに壊死が進みます。")
+});
+
+C({id:"imh", name:"大動脈壁内血腫", reg:"胸部", sev:"crit", alias:"IMH 偽腔閉塞型 三日月状高吸収",
+  keys:["胸痛","背部痛","高血圧","高齢者"],
+  v:[{tpl:"chest",m:"CT",wl:W.med,cap:"単純 CT で下行大動脈の壁に沿った三日月状の高吸収（壁内の血腫）。",
+      les:`<path d="M134 152 A13 13 0 0 1 158 152" stroke="#c4c4c4" stroke-width="5" fill="none"/>`, ann:[[146,146,234,196,"三日月状の高吸収"]]},
+     {tpl:"chest",m:"CTC",wl:W.med,cap:"造影 CT では内腔はなめらかで、フラップや偽腔への造影はなく、壁の厚みだけが分かります。",
+      les:`<path d="M134 152 A13 13 0 0 1 158 152" stroke="#7a7a7a" stroke-width="5" fill="none"/>`, ann:[[146,146,234,196,"壁の肥厚（造影されない）"]]}],
+  sx:["大動脈解離と同じような胸痛・背部痛","高齢者・高血圧"],
+  ct:["単純 CT：壁に沿った三日月状の高吸収（造影 CT だけだと見逃しやすい）","造影 CT：内膜フラップ・偽腔の造影がない","潰瘍様突出像（ULP）、壁の厚さの増加は進行の危険"],
+  mri:["待機的に経過観察で使うことがある"],
+  tech:["解離を疑う CT では単純 CT を必ず撮る","ULP や壁の厚さの変化を経過で比較できるよう同じ条件で"],
+  rep:["上行大動脈の壁内血腫（A 型と同様に扱われることがある）","ULP の出現、心嚢液"],
+  ddx:["大動脈解離（偽腔開存型）","壁在血栓（内腔側）","大動脈炎"],
+  techQ:QQ("大動脈壁内血腫を見逃さないために必要な撮影は？","造影前の単純 CT",["造影 CT の動脈相だけ","肺野条件だけ","MIP だけ"],"三日月状の高吸収は単純 CT で最も分かりやすく、造影後は見えにくくなります。"),
+  repQ:RR("胸背部痛の患者。単純 CT で上行大動脈の壁に三日月状の高吸収がある。対応は？",V5_NOW,"上行大動脈の壁内血腫は緊急手術の対象になることがあります。")
+});
+
+C({id:"tai", name:"外傷性大動脈損傷", reg:"胸部", sev:"crit", alias:"大動脈峡部 仮性動脈瘤 交通外傷 縦隔血腫",
+  keys:["胸部外傷","高エネルギー外傷","胸痛","ショック・血圧低下","背部痛"],
+  v:[{tpl:"chest",m:"CTC",wl:W.med,cap:"大動脈峡部（下行大動脈の起始部）の外側への突出（仮性動脈瘤）と内膜の小さな断裂。周囲に縦隔血腫。",
+      les:`<ellipse cx="150" cy="150" rx="22" ry="20" fill="#7a7a7a"/><circle cx="146" cy="158" r="13" fill="#efefef"/><ellipse cx="158" cy="148" rx="7" ry="6" fill="#efefef"/><path d="M140 152 L148 156" stroke="#555" stroke-width="1.6"/>`,
+      ann:[[158,148,234,120,"仮性動脈瘤"],[136,146,234,190,"縦隔血腫"]]}],
+  sx:["交通事故（急減速）・転落後の胸痛・背部痛","多くは現場で死亡。搬送される例は一時的に出血が抑えられている"],
+  ct:["大動脈峡部の仮性動脈瘤、内膜フラップ、壁の不整","縦隔血腫（大動脈周囲の脂肪がなくなる）","造影剤の漏出"],
+  mri:["急性期は CT"],
+  tech:["外傷全身 CT の動脈相で大動脈全体を評価","縦隔血腫を見たら大動脈の詳細な再構成を"],
+  rep:["大動脈損傷（最優先で共有）"],
+  ddx:["動脈管索の膨らみ（ductus diverticulum：なめらかで正常変異）"],
+  techQ:QQ("外傷全身 CT で大動脈損傷を評価するのに必要な時相は？","動脈相",["単純 CT だけ","排泄相だけ","骨条件だけ"],"仮性動脈瘤や内膜損傷は動脈相で最も分かりやすく写ります。"),
+  repQ:RR("交通外傷の CT で、下行大動脈起始部に仮性動脈瘤と縦隔血腫がある。対応は？","大動脈損傷として最優先で医師へ伝える","破裂すると救命が困難な損傷で、血管内治療・手術を急ぎます。")
+});
+
+C({id:"svc-syndrome", name:"上大静脈症候群", reg:"胸部", sev:"urg", alias:"SVC症候群 肺癌 縦隔腫瘍 側副血行",
+  keys:["呼吸困難","頸部のしこり・腫れ","頭痛","癌の既往","喫煙歴"],
+  v:[{tpl:"chest",m:"CTC",wl:W.med,cap:"縦隔腫瘍が上大静脈を取り囲んで細くし、胸壁に側副血行路（造影される細い血管）が発達しています。",
+      les:`<ellipse cx="92" cy="92" rx="17" ry="15" fill="#7a7a7a"/><circle cx="90" cy="96" r="3" fill="#efefef"/>${dotsF([[52,68],[64,62],[176,64],[186,70],[44,84]],2.4,"#efefef")}`,
+      ann:[[90,90,6,40,"上大静脈を囲む腫瘍"],[176,64,234,40,"胸壁の側副血行路"]]}],
+  sx:["顔・首・腕のむくみ、首の静脈の怒張","呼吸困難、頭痛（横になると悪化）","原因は肺癌・リンパ腫などの縦隔腫瘍、カテーテル・ペースメーカーの血栓"],
+  ct:["上大静脈の狭窄・閉塞、腫瘍の範囲","側副血行路（奇静脈、胸壁、内胸静脈）"],
+  mri:["必要に応じて"],
+  tech:["造影剤は下肢静脈から注入すると、上大静脈の評価に役立つことがある（医師と相談）","腕から注入すると側副血行路に高濃度の造影剤が流れアーチファクトの原因に","仰臥位で呼吸が苦しくなる：撮影時間を短く"],
+  rep:["気道の圧迫、喉頭浮腫"],
+  ddx:["カテーテル関連血栓","線維性縦隔炎"],
+  techQ:QQ("上大静脈症候群の患者で、上肢から造影剤を注入すると起こりやすいことは？","側副血行路に高濃度の造影剤が流れ、アーチファクトや評価困難の原因になる",["造影剤が肺動脈に届かない","造影剤が全く流れない","特に影響はない"],"閉塞部を迂回して造影剤が流れるため、注入部位を医師と相談します。"),
+  repQ:RR("顔のむくみの患者。CT で縦隔腫瘍が上大静脈と気管を強く圧迫している。仰臥位で苦しそうにしている。対応は？","気道圧迫として医師へ伝え、患者の楽な体位を保つ","仰臥位で気道狭窄が悪化することがあります。")
+});
+
+C({id:"ph", name:"肺高血圧症", reg:"胸部", sev:"urg", alias:"肺動脈拡張 慢性血栓塞栓性肺高血圧 CTEPH 右心負荷",
+  keys:["呼吸困難","失神","胸痛","倦怠感"],
+  v:[{tpl:"chest",m:"CTC",o:{pa:"#efefef"},wl:W.pa,cap:"肺動脈幹が大動脈より太く拡張しています（肺動脈径／大動脈径 > 1）。",
+      les:`<circle cx="138" cy="100" r="19" fill="#efefef"/>`, ann:[[138,100,234,58,"拡張した肺動脈幹"],[108,108,6,96,"上行大動脈（比較）"]]}],
+  sx:["少しの動きで息切れ、疲れやすい、失神","むくみ、胸痛"],
+  ct:["肺動脈幹の拡張（径 29mm 以上、大動脈より太い）","右心室の拡大・肥厚","原因検索：慢性肺血栓塞栓症（壁在血栓、網状構造）、間質性肺炎、COPD","モザイク状の肺の濃度差"],
+  mri:["心機能評価（右室）"],
+  tech:["肺動脈相の CTA で慢性血栓を評価","肺野条件でモザイクパターンを確認"],
+  rep:["急性の肺塞栓の合併"],
+  ddx:["特発性肺動脈拡張","先天性心疾患による短絡"],
+  techQ:QQ("肺高血圧症の原因として慢性肺血栓塞栓症を評価するのに必要な撮影は？","肺動脈相の CTA",["単純 CT だけ","門脈相だけ","骨条件"],"慢性の血栓は肺動脈の壁に沿った欠損や網状構造として写ります。"),
+  repQ:RR_ROUT("息切れの精査の CT で、肺動脈幹が拡張しているが、急性の血栓はない。状態は安定。対応は？","慢性の所見として、精査につながるよう確実に報告します。")
+});
+
+C({id:"lung-abscess", name:"肺膿瘍", reg:"胸部", sev:"urg", alias:"肺化膿症 空洞 液面形成 誤嚥",
+  keys:["発熱","咳・痰","胸痛","喀血","飲酒歴","免疫低下・糖尿病"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"右下葉に厚い壁の空洞と、内部の液面形成（空気と膿）。",
+      les:`<circle cx="64" cy="150" r="15" fill="#000" stroke="#c6c6c6" stroke-width="4"/><path d="M50 152 L78 152 A14 14 0 0 1 50 152Z" fill="#c0c0c0"/><ellipse cx="64" cy="150" rx="22" ry="20" fill="none" stroke="#6a6a6a" stroke-width="4" opacity="0.6"/>`,
+      ann:[[64,142,6,120,"厚い壁の空洞"],[64,156,6,206,"液面形成"]]}],
+  sx:["発熱、咳、悪臭のある痰、胸痛","誤嚥しやすい人（飲酒、意識障害、歯の不衛生）"],
+  ct:["厚い壁の空洞、液面形成","周囲の浸潤影","膿胸（胸膜）との区別：肺膿瘍は球形で胸壁と鋭角"],
+  mri:["通常行わない"],
+  tech:["肺野・縦隔条件の両方で","結核の可能性がある場合は空気感染対策"],
+  rep:["膿胸・気胸への穿破","大量喀血"],
+  ddx:["肺癌の空洞化","結核","膿胸"],
+  techQ:QQ("肺の空洞性病変を撮影するときに考えておくべき感染対策は？","結核の可能性も考え、医師に確認して空気感染対策をとる",["感染対策は不要","サージカルマスクを患者から外す","撮影後に換気しない"],"空洞性病変では結核の可能性があり、疑いの段階で対策が必要です。"),
+  repQ:RR("肺膿瘍の患者の CT で、新たに同側の気胸と胸水（膿胸）が出現している。対応は？","膿瘍の胸腔への破裂の可能性として医師へ伝える","ドレナージなど治療方針が変わります。")
+});
+
+C({id:"pcp", name:"ニューモシスチス肺炎", reg:"胸部", sev:"crit", alias:"PCP 免疫不全 HIV ステロイド すりガラス影",
+  keys:["呼吸困難","発熱","咳・痰","免疫低下・糖尿病"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"両肺に広がるすりガラス影で、胸膜直下は比較的保たれています。小さな嚢胞を伴うこともあります。",
+      les:`<path d="M100 66 Q72 64 52 80 Q38 110 44 150 Q60 170 96 166 Q104 130 100 66Z" fill="#5c5c5c"/><path d="${mirrorX("M100 66 Q72 64 52 80 Q38 110 44 150 Q60 170 96 166 Q104 130 100 66Z")}" fill="#5c5c5c"/>${dotsF([[70,96],[168,110]],3,"#000")}`,
+      ann:[[72,120,6,120,"広いすりガラス影"],[34,120,6,60,"胸膜直下は保たれる"]]}],
+  sx:["乾いた咳、急に進む呼吸困難、発熱","免疫不全：HIV、ステロイド・免疫抑制剤、抗癌剤、移植後"],
+  ct:["両側びまん性のすりガラス影（胸膜直下が保たれることがある）","嚢胞、気胸の合併"],
+  mri:["通常行わない"],
+  tech:["低酸素で息止めが難しい：撮影時間を短く","免疫不全の患者：感染から守る配慮（装置・寝台の清拭）"],
+  rep:["気胸の合併","急速な悪化"],
+  ddx:["サイトメガロウイルス肺炎","薬剤性肺障害","肺水腫"],
+  techQ:QQ("免疫不全の患者を撮影するときに特に配慮することは？","患者を感染から守るため、装置・寝台を清潔にしてから撮影する",["特別な配慮は不要","他の感染症患者のすぐあとに続けて撮る","マスクを外してもらう"],"免疫が低下した患者は、検査室を介した感染のリスクが高くなります。"),
+  repQ:RR("免疫抑制剤を使用中の患者の呼吸困難。CT で両肺にびまん性のすりガラス影があり、撮影中に SpO2 が下がってきた。対応は？",V5_NOW,"呼吸不全が急速に進むことがあります。")
+});
+
+C({id:"ards", name:"急性呼吸窮迫症候群（ARDS）", reg:"胸部", sev:"crit", alias:"ARDS 敗血症 重症肺炎 人工呼吸",
+  keys:["呼吸困難","発熱","ショック・血圧低下","意識障害"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"両肺の背側（重力のかかる側）に浸潤影、腹側にすりガラス影。",
+      les:`<path d="M100 66 Q72 60 48 74 Q30 100 30 130 Q60 128 100 120Z" fill="#555"/><path d="${mirrorX("M100 66 Q72 60 48 74 Q30 100 30 130 Q60 128 100 120Z")}" fill="#555"/><path d="${EFF_R5}" fill="#bdbdbd"/><path d="${mirrorX(EFF_R5)}" fill="#bdbdbd"/><path d="M30 128 Q60 132 104 124 L108 160 Q80 168 40 156Z" fill="#9a9a9a"/><path d="${mirrorX("M30 128 Q60 132 104 124 L108 160 Q80 168 40 156Z")}" fill="#9a9a9a"/>`,
+      ann:[[60,100,6,60,"腹側のすりガラス影"],[64,160,6,206,"背側の浸潤影"]]}],
+  sx:["肺炎・敗血症・外傷・誤嚥などのあと、急に進む呼吸不全","人工呼吸管理になることが多い"],
+  ct:["両側のすりガラス影・浸潤影、背側優位（重力）","気胸・縦隔気腫（人工呼吸の合併症）"],
+  mri:["通常行わない"],
+  tech:["人工呼吸器・ライン類の管理、移動は多職種で","気胸・チューブ位置の確認も"],
+  rep:["気胸・縦隔気腫","チューブ・カテーテルの位置異常"],
+  ddx:["心原性肺水腫","びまん性肺胞出血","ニューモシスチス肺炎"],
+  techQ:QQ("人工呼吸中の重症患者を CT 室へ移動するときに大切なことは？","医師・看護師・臨床工学技士など多職種で、ライン類と呼吸器を管理しながら移動する",["技師一人で素早く移動する","呼吸器を外して運ぶ","点滴をすべて外す"],"移動中の事故抜去や呼吸状態の悪化を防ぎます。"),
+  repQ:RR("人工呼吸中の ARDS の患者の CT で、新たに片側の気胸がある。対応は？","気胸として直ちに医師へ伝える","陽圧換気中の気胸は緊張性気胸に進みやすい合併症です。")
+});
+
+C({id:"hp", name:"過敏性肺炎", reg:"胸部", sev:"urg", alias:"夏型過敏性肺炎 小葉中心性粒状影 モザイク 鳥",
+  keys:["咳・痰","呼吸困難","発熱"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"両肺にびまん性の淡い小葉中心性の粒状影（すりガラス状の小さな点）と、濃度の低い小葉が混じる（モザイク）。",
+      les:dotsF([[50,90],[62,104],[76,90],[58,130],[74,120],[88,140],[66,158],[44,146],[86,100],[190,90],[178,104],[164,90],[182,130],[166,120],[152,140],[174,158],[196,146],[154,100]],3.4,"#5c5c5c")+`<path d="M60 70 L80 66 L84 80 L64 84Z" fill="#1c1c1c"/>`,
+      ann:[[62,104,6,60,"小葉中心性の淡い粒状影"],[72,74,6,30,"濃度の低い小葉（モザイク）"]]}],
+  sx:["咳、息切れ、発熱（帰宅や環境から離れると改善）","夏型（カビ：トリコスポロン）、鳥、加湿器、農夫肺など","日本では夏型が多い"],
+  ct:["びまん性の小葉中心性粒状影・すりガラス影","モザイクパターン、呼気でのエアトラッピング","慢性型では線維化"],
+  mri:["通常行わない"],
+  tech:["吸気に加えて呼気撮影を追加すると、エアトラッピングが分かる（医師と相談）","薄いスライス・高分解能再構成"],
+  rep:["急性増悪・広範な陰影"],
+  ddx:["ウイルス性肺炎","呼吸細気管支炎","サルコイドーシス"],
+  techQ:QQ("過敏性肺炎のエアトラッピングを評価するために追加することがある撮影は？","呼気での撮影",["造影 CT","腹臥位の腹部 CT","頭部 CT"],"呼気で空気が抜けにくい部分が黒く残る（エアトラッピング）のが手がかりになります。"),
+  repQ:RR_ROUT("咳の精査の CT で、両肺に淡い小葉中心性の粒状影がある。呼吸状態は安定。対応は？","状態が安定していれば待機的な所見として報告します。")
+});
+
+C({id:"sarcoidosis", name:"サルコイドーシス", reg:"胸部", sev:"rout", alias:"両側肺門リンパ節腫大 BHL 非乾酪性肉芽腫",
+  keys:["無症状（偶然発見）","咳・痰","視覚異常・複視","倦怠感"],
+  v:[{tpl:"chest",m:"CTC",wl:W.med,cap:"両側の肺門と縦隔のリンパ節が左右対称に腫大（BHL）。",
+      les:`<ellipse cx="90" cy="130" rx="9" ry="8" fill="#9a9a9a"/><ellipse cx="150" cy="132" rx="9" ry="8" fill="#9a9a9a"/><ellipse cx="122" cy="132" rx="7" ry="6" fill="#9a9a9a"/>`,
+      ann:[[90,130,6,140,"右肺門リンパ節"],[150,132,234,130,"左肺門リンパ節"]]},
+     {tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"肺野では、気管支血管束や葉間裂に沿う小さな粒状影（リンパ路に沿う分布）。",
+      les:dotsF([[72,104],[76,108],[80,112],[60,118],[56,122],[90,96],[164,104],[168,100],[150,120],[154,124]],2,"#c6c6c6"),
+      ann:[[76,108,6,80,"葉間裂・血管束に沿う粒状影"]]}],
+  sx:["健診の胸部 X 線で偶然見つかる（両側肺門の腫れ）","目のかすみ（ぶどう膜炎）、皮膚症状、不整脈（心臓病変）"],
+  ct:["両側対称の肺門・縦隔リンパ節腫大","リンパ路に沿う粒状影（気管支血管束、葉間裂、胸膜下）","進行すると上葉優位の線維化"],
+  mri:["心臓サルコイドーシスの評価（遅延造影）"],
+  tech:["縦隔条件と肺野条件の両方で再構成","心病変の評価に心臓 MRI が使われる"],
+  rep:["（通常は待機的）"],
+  ddx:["悪性リンパ腫","結核","癌のリンパ行性転移"],
+  techQ:QQ("サルコイドーシスの肺の粒状影の分布を評価するのに適した表示は？","薄いスライスの肺野条件",["脳条件","厚いスライスの縦隔条件だけ","骨条件"],"リンパ路に沿う小さな粒状影は、薄いスライスの肺野条件で分布が分かります。"),
+  repQ:RR_ROUT("健診で指摘された両側肺門の腫れ。CT で両側対称のリンパ節腫大がある。無症状。対応は？","待機的な所見です。")
+});
+
+C({id:"bronchiectasis", name:"気管支拡張症", reg:"胸部", sev:"rout", alias:"気管支拡張 signet ring 慢性気道感染",
+  keys:["咳・痰","喀血","発熱"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"両側下葉で気管支が太く、並走する肺動脈より径が大きい（signet ring sign）。壁も厚くなっています。",
+      les:[[60,150],[80,160],[46,134],[180,150],[160,160]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="#000" stroke="#c6c6c6" stroke-width="1.8"/><circle cx="${x+7}" cy="${y-2}" r="2" fill="#c6c6c6"/>`).join(""),
+      ann:[[60,150,6,206,"拡張した気管支（signet ring）"]]}],
+  sx:["毎日続く痰の多い咳、繰り返す肺炎","血痰・喀血"],
+  ct:["気管支径が並走する肺動脈より大きい、先細りしない","気管支壁の肥厚、粘液栓"],
+  mri:["通常行わない"],
+  tech:["薄いスライス・高分解能再構成","喀血時は気管支動脈の評価に造影 CT（医師判断）"],
+  rep:["大量喀血"],
+  ddx:["牽引性気管支拡張（線維化に伴う）","非結核性抗酸菌症"],
+  techQ:QQ("気管支拡張症を評価するときの再構成は？","薄いスライスの肺野条件（高分解能）",["厚いスライスの縦隔条件","脳条件","骨条件"],"気管支の径と壁は薄いスライスでないと正確に評価できません。"),
+  repQ:RR("気管支拡張症の患者が大量の喀血。造影 CT で拡張した気管支動脈と、気管支内の血液がある。対応は？",V5_NOW,"大量喀血は窒息の危険があり、気管支動脈塞栓術が検討されます。")
+});
+
+C({id:"ntm", name:"非結核性抗酸菌症", reg:"胸部", sev:"rout", alias:"MAC症 肺MAC 中葉舌区 中高年女性",
+  keys:["咳・痰","喀血","体重減少","倦怠感"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"右中葉と左舌区に気管支拡張と小葉中心性の粒状影（tree-in-bud）、小さな空洞。",
+      les:`<path d="M60 96 Q76 100 92 94" stroke="#c6c6c6" stroke-width="3" fill="none"/>${dotsF([[66,88],[72,84],[78,90],[84,86],[58,90]],1.8,"#c6c6c6")}<circle cx="74" cy="104" r="5" fill="#000" stroke="#c6c6c6" stroke-width="2.4"/><path d="M180 96 Q164 100 148 94" stroke="#c6c6c6" stroke-width="3" fill="none"/>${dotsF([[172,88],[166,84],[160,90]],1.8,"#c6c6c6")}`,
+      ann:[[78,90,6,60,"中葉の粒状影・気管支拡張"],[74,104,6,140,"小さな空洞"],[164,92,234,60,"舌区にも"]]}],
+  sx:["慢性の咳・痰、血痰","中高年のやせた女性に多い（結節・気管支拡張型）"],
+  ct:["中葉・舌区の気管支拡張と小葉中心性粒状影","空洞（線維空洞型は上葉）"],
+  mri:["通常行わない"],
+  tech:["人から人への感染はないとされるが、結核との区別がつくまで施設の手順に従う","経過観察は同じ条件で"],
+  rep:["喀血"],
+  ddx:["肺結核","気管支拡張症","アスペルギルス症"],
+  techQ:QQ("非結核性抗酸菌症の経過観察 CT で大切なことは？","前回と同じ撮影条件・スライス厚で比較できるようにする",["毎回条件を変える","厚いスライスだけで再構成する","縦隔条件だけで見る"],"粒状影や空洞の変化を正しく比較するためです。"),
+  repQ:RR_ROUT("非結核性抗酸菌症の経過観察 CT で、陰影は前回とほぼ同じ。対応は？","変化のない慢性の所見です。")
+});
+
+C({id:"lung-mets", name:"肺転移", reg:"胸部", sev:"rout", alias:"転移性肺腫瘍 多発結節 癌の既往",
+  keys:["癌の既往","無症状（偶然発見）","咳・痰","体重減少"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"両肺の外側・下葉に、大小さまざまな円形の結節が多発しています。",
+      les:[[44,90,6],[60,150,8],[84,124,4],[38,130,3],[196,96,7],[176,152,5],[156,118,3],[200,140,4]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#c6c6c6"/>`).join(""),
+      ann:[[60,150,6,206,"円形の結節（多発）"],[196,96,234,60,"両側に"]]}],
+  sx:["癌の既往（大腸・乳腺・腎・頭頸部・骨軟部肉腫など）","多くは無症状で、経過観察の CT で見つかる"],
+  ct:["辺縁が整った円形の結節、大小さまざま、下葉・胸膜下に多い","癌性リンパ管症（小葉間隔壁の結節状肥厚）"],
+  mri:["通常行わない"],
+  tech:["前回と同じ条件・スライス厚で比較","小さな結節は薄いスライスと MIP 再構成が見つけやすい"],
+  rep:["（通常は待機的）癌性リンパ管症で呼吸困難が強い場合"],
+  ddx:["肉芽腫（結核腫）","敗血症性塞栓（空洞化）","肺内リンパ節"],
+  techQ:QQ("小さな肺結節を見つけやすくする再構成は？","薄いスライスと MIP（最大値投影）",["厚いスライスの縦隔条件","脳条件","骨条件の 3D"],"MIP では血管と結節の区別がつきやすく、小さな結節を見つけやすくなります。"),
+  repQ:RR_ROUT("大腸癌術後の経過観察 CT で、新しく肺に小結節が3個ある。患者は無症状。対応は？","重要な所見ですが緊急ではありません。技師から患者さんに説明はしません。")
+});
+
+C({id:"atelectasis-obs", name:"閉塞性無気肺（肺門部腫瘍）", reg:"胸部", sev:"urg", alias:"無気肺 Golden S sign 肺癌 気管支閉塞",
+  keys:["咳・痰","呼吸困難","喀血","喫煙歴","体重減少"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"右上葉がつぶれて三角形の濃い影になり、肺門部の腫瘍でへこんだ縁（S 字状：Golden S sign）。",
+      les:`<path d="M104 62 Q74 54 50 66 Q62 86 86 102 Q96 96 104 100 Q110 84 104 62Z" fill="#c0c0c0"/><circle cx="102" cy="100" r="9" fill="#cacaca"/>`,
+      ann:[[74,78,6,40,"つぶれた右上葉"],[102,100,6,120,"肺門部の腫瘍"]]},
+     {tpl:"chest",m:"CTC",wl:W.med,cap:"造影 CT では、造影される無気肺の中で、造影の弱い腫瘍が区別できます。",
+      les:`<path d="M98 64 Q72 58 50 70 Q62 86 86 98 Q92 90 98 64Z" fill="#a8a8a8"/><circle cx="96" cy="100" r="9" fill="#6e6e6e"/>`,
+      ann:[[72,76,6,40,"造影される無気肺"],[96,100,6,120,"造影の弱い腫瘍"]]}],
+  sx:["咳、血痰、呼吸困難","喫煙者・高齢者で肺癌が原因のことが多い"],
+  ct:["葉・区域の容積減少（葉間裂の偏位）と濃い影","肺門部の腫瘤、気管支の途絶","造影で腫瘍と無気肺を区別"],
+  mri:["腫瘍と無気肺の区別に使われることがある"],
+  tech:["造影 CT で腫瘍の範囲を評価","気管支鏡の計画に気管支の再構成（MPR）"],
+  rep:["主気管支の閉塞、大量胸水"],
+  ddx:["粘液栓による無気肺","肺炎","異物"],
+  techQ:QQ("閉塞性無気肺で、原因の腫瘍と無気肺を区別しやすい撮影は？","造影 CT",["肺野条件の単純 CT だけ","呼気撮影","骨条件"],"無気肺は造影されやすく、腫瘍は造影が弱いことが多いので区別しやすくなります。"),
+  repQ:RR_ROUT("咳の精査の CT で、右上葉の無気肺と肺門部の腫瘤がある。呼吸状態は安定。対応は？","重要な所見ですが状態が安定していれば待機的です。")
+});
+
+C({id:"thymoma", name:"胸腺腫", reg:"胸部", sev:"rout", alias:"前縦隔腫瘍 重症筋無力症 胸腺",
+  keys:["無症状（偶然発見）","視覚異常・複視","呼吸困難","倦怠感"],
+  v:[{tpl:"chest",m:"CTC",wl:W.med,cap:"前縦隔（胸骨の裏、大血管の前）に、境界明瞭で分葉状の腫瘤。",
+      les:`<path d="M104 70 Q112 62 124 64 Q140 64 144 76 Q140 88 126 88 Q110 88 104 80Z" fill="#8e8e8e"/>`, ann:[[124,76,234,30,"前縦隔の腫瘤"]]}],
+  sx:["多くは無症状（健診で発見）","重症筋無力症（まぶたが下がる、物が二重に見える、疲れやすい）を合併することがある","大きくなると胸痛・咳"],
+  ct:["前縦隔の境界明瞭な腫瘤（分葉状・石灰化・嚢胞変化）","周囲への浸潤、胸膜播種"],
+  mri:["嚢胞性病変・浸潤の評価、胸腺過形成との区別（化学シフト）"],
+  tech:["造影 CT で大血管・心膜との関係を評価","重症筋無力症の患者は呼吸筋の筋力低下に注意（息止めが続かないことも）"],
+  rep:["（通常は待機的）大血管の圧迫"],
+  ddx:["胸腺過形成","悪性リンパ腫","胚細胞腫瘍","胸腺嚢胞"],
+  techQ:QQ("重症筋無力症を合併した患者の撮影で注意することは？","筋力低下で息止めが続かないことがあり、呼吸状態に注意する",["長い息止めを繰り返す","特に注意は不要","体位を急に変える"],"重症筋無力症では呼吸筋の疲労でクリーゼ（呼吸不全）を起こすことがあります。"),
+  repQ:RR_ROUT("健診で見つかった前縦隔の腫瘤。CT で境界明瞭、周囲への浸潤はない。無症状。対応は？","待機的な所見です。")
+});
+
+C({id:"mesothelioma", name:"悪性胸膜中皮腫", reg:"胸部", sev:"rout", alias:"中皮腫 アスベスト 石綿 胸膜肥厚 胸膜プラーク",
+  keys:["胸痛","呼吸困難","体重減少","喫煙歴"],
+  v:[{tpl:"chest-lung",m:"CTC",wl:W.med,cap:"右胸膜が全周性・結節状に厚くなり、縦隔側の胸膜にも及んでいます。左側には石灰化した胸膜プラーク（アスベスト曝露の指標）。",
+      les:`<path d="${LUNG_R_C}" fill="none" stroke="#8e8e8e" stroke-width="7"/>${dotsF([[30,110],[40,160],[104,140]],5,"#8e8e8e")}<path d="M210 120 L212 140" stroke="#efefef" stroke-width="3"/><path d="M196 172 L206 164" stroke="#efefef" stroke-width="3"/>`,
+      ann:[[30,110,6,90,"全周性の胸膜肥厚"],[104,140,6,206,"縦隔側の胸膜にも"],[211,130,234,110,"石灰化胸膜プラーク"]]}],
+  sx:["胸痛、息切れ（胸水）、体重減少","アスベスト（石綿）曝露から数十年後に発症（建築・造船など）"],
+  ct:["全周性・結節状の胸膜肥厚（1cm 以上、縦隔胸膜に及ぶと悪性を示唆）","胸水、胸壁への浸潤","胸膜プラーク（曝露の指標）"],
+  mri:["胸壁・横隔膜への浸潤評価"],
+  tech:["縦隔条件・肺野条件・骨条件で再構成","職業歴（アスベスト曝露）は医師への重要な情報"],
+  rep:["（通常は待機的）大量胸水"],
+  ddx:["転移性胸膜腫瘍","結核性胸膜炎","良性胸膜肥厚"],
+  techQ:QQ("胸膜肥厚の評価で、悪性を示唆する所見として正しいのは？","縦隔側の胸膜にも及ぶ全周性・結節状の肥厚",["薄く平らな石灰化プラーク","肋骨の数が多い","肺血管の太さ"],"全周性・結節状・縦隔胸膜に及ぶ肥厚は悪性を示唆する所見です。"),
+  repQ:RR_ROUT("アスベスト曝露歴のある患者の CT で、片側の結節状の胸膜肥厚がある。状態は安定。対応は？","重要な所見ですが待機的に扱います。")
+});
+
+C({id:"sternal-fx", name:"胸骨骨折", reg:"胸部", sev:"urg", alias:"胸骨 ハンドル外傷 シートベルト 鈍的心損傷",
+  keys:["胸部外傷","胸痛","高エネルギー外傷"],
+  v:[{tpl:"chest",m:"CTB",wl:W.bone,cap:"胸骨体部の骨折線とずれ。",
+      les:`<rect x="111" y="54" width="18" height="9" fill="{soft}"/><rect x="111" y="54" width="8" height="9" rx="2" fill="{marrow}" stroke="{bone}" stroke-width="1.6"/><rect x="122" y="56" width="8" height="9" rx="2" fill="{marrow}" stroke="{bone}" stroke-width="1.6"/>`,
+      ann:[[120,59,234,30,"胸骨の骨折"]]},
+     {tpl:"chest",m:"CT",wl:W.med,cap:"胸骨の裏側（前縦隔）に血腫。大血管との間の脂肪が保たれているかを確認します。",
+      les:`<ellipse cx="120" cy="72" rx="18" ry="7" fill="#7e7e7e"/>`, ann:[[120,72,234,58,"胸骨後血腫"]]}],
+  sx:["ハンドルやシートベルトによる前胸部打撲後の胸痛","鈍的心損傷（不整脈）を合併することがある"],
+  ct:["胸骨の骨折線（矢状断で分かりやすい）","胸骨後血腫、大血管損傷の有無","心嚢液"],
+  mri:["通常行わない"],
+  tech:["矢状断の再構成が必須（横断では水平な骨折線が見えにくい）","心電図モニターの観察"],
+  rep:["心嚢液、大血管周囲の血腫"],
+  ddx:["胸骨の正常な骨化中心・軟骨結合"],
+  techQ:QQ("胸骨骨折を見逃さないための再構成は？","矢状断",["肺野条件の横断","脳条件","MIP"],"胸骨の骨折線は横断面と平行に走ることが多く、矢状断で分かりやすくなります。"),
+  repQ:RR("前胸部打撲の CT で胸骨骨折があり、心嚢液も貯留している。対応は？",V5_NOW,"鈍的心損傷・心タンポナーデの可能性があります。")
+});
+
+C({id:"diaphragm-hernia", name:"外傷性横隔膜ヘルニア", reg:"胸部", sev:"crit", alias:"横隔膜損傷 collar sign 胃の胸腔内脱出",
+  keys:["胸部外傷","腹部外傷","高エネルギー外傷","呼吸困難","腹痛（上腹部）"],
+  v:[{tpl:"chest-heart",m:"CT",wl:W.med,cap:"左胸腔内に胃（空気と液体を含む）が脱出し、心臓が右へ押されています。",
+      les:`<path d="M160 76 Q200 70 210 110 Q212 150 186 166 Q160 170 156 150 Q170 120 160 76Z" fill="{soft}"/><path d="M164 84 Q198 80 204 112 Q206 146 186 158 Q166 160 164 146 Q176 118 164 84Z" fill="#000"/><path d="M166 132 L204 132 Q204 150 186 158 Q166 160 166 146Z" fill="{fluid}"/>`,
+      ann:[[186,110,234,90,"胸腔内に脱出した胃"],[186,142,234,150,"液面"]]}],
+  sx:["交通外傷などの後の呼吸困難、腹痛","受傷後しばらくしてから診断されることもある（左側に多い）"],
+  ct:["横隔膜の途絶、胸腔内への腹部臓器の脱出","collar sign（横隔膜の欠損部で臓器がくびれる）","dependent viscera sign"],
+  mri:["待機的な評価に使われることがある"],
+  tech:["冠状断・矢状断の再構成で横隔膜の連続性を評価","胃管の位置も確認"],
+  rep:["横隔膜損傷・臓器の脱出（緊急手術の対象）"],
+  ddx:["横隔膜挙上（麻痺）","先天性横隔膜ヘルニア（Bochdalek）"],
+  techQ:QQ("横隔膜損傷を評価しやすい再構成は？","冠状断と矢状断",["横断の骨条件だけ","脳条件","肺野条件の横断だけ"],"横隔膜はドーム状で、横断だけでは途絶が分かりにくい構造です。"),
+  repQ:RR("交通外傷の CT で、左胸腔に胃が脱出し心臓が右に押されている。対応は？",V5_NOW,"呼吸・循環に影響し、緊急手術の対象になります。")
+});
+
+/* ================= 骨・関節 ================= */
+C({id:"scaphoid-fx", name:"舟状骨骨折", reg:"骨・関節", sev:"urg", alias:"手根骨骨折 嗅ぎタバコ窩 不顕性骨折 偽関節",
+  keys:["手関節の痛み","転倒"],
+  v:[{tpl:"wrist-cor",m:"CTB",wl:W.bone,cap:"舟状骨のくびれ（腰部）を横切る骨折線。",
+      les:`<path d="M63 114 L76 128" stroke="#000" stroke-width="2.2"/>`, ann:[[70,121,6,150,"舟状骨腰部の骨折線"]]},
+     {tpl:"wrist-cor",m:"T1",wl:"T1強調像 冠状断",cap:"X 線で見えない骨折も、MRI の T1 で明るい骨髄の中の黒い線として見つかります。",
+      les:`<path d="M63 114 L76 128" stroke="#1a1a1a" stroke-width="3"/>`, ann:[[70,121,6,150,"T1 低信号の骨折線"]]}],
+  sx:["手をついて転んだあとの手首（親指側）の痛み、嗅ぎタバコ窩の圧痛","若年者に多い。見逃すと偽関節・骨壊死"],
+  ct:["骨折線とずれ（舟状骨の長軸に沿った再構成が有用）"],
+  mri:["X 線で見えない不顕性骨折の検出（T1 低信号、STIR 高信号）"],
+  tech:["舟状骨の長軸に平行な斜位の再構成","痛みがあれば X 線正常でも MRI を検討（医師判断）"],
+  rep:["ずれのある骨折"],
+  ddx:["手関節捻挫","舟状月状骨靱帯損傷","二分舟状骨"],
+  techQ:QQ("舟状骨骨折を CT で評価するときの再構成のポイントは？","舟状骨の長軸に平行な斜位の再構成",["前腕の横断だけ","肺野条件","脳条件"],"舟状骨は斜めに位置しているため、長軸に合わせると骨折線とずれが分かりやすくなります。"),
+  repQ:RR_ROUT("手をついて転んだ若年者。MRI で舟状骨に骨折線があり、ずれはない。対応は？","骨折の所見として確実に報告します（ギプス固定などにつながります）。")
+});
+
+C({id:"dradius-fx", name:"橈骨遠位端骨折", reg:"骨・関節", sev:"urg", alias:"Colles骨折 手首の骨折 高齢者 転倒",
+  keys:["手関節の痛み","転倒","高齢者"],
+  v:[{tpl:"wrist-cor",m:"CTB",wl:W.bone,cap:"橈骨遠位端の骨折で関節面に骨折線が及び、橈骨が短縮しています。尺骨茎状突起の骨折も伴っています。",
+      les:`<path d="M44 172 L116 180" stroke="#000" stroke-width="2.4"/><path d="M80 144 L84 176" stroke="#000" stroke-width="1.8"/><path d="M158 154 L164 152" stroke="#000" stroke-width="2"/>`,
+      ann:[[80,176,6,200,"橈骨遠位端の骨折"],[82,156,6,170,"関節内に及ぶ骨折線"],[161,153,234,176,"尺骨茎状突起の骨折"]]}],
+  sx:["手をついて転んだあとの手首の痛み・腫れ・変形（フォークを伏せたような変形）","骨粗鬆症の高齢女性に多い"],
+  ct:["関節内骨折の評価（関節面の段差・陥没）、骨片の数","手術計画に 3D 再構成"],
+  mri:["靱帯・TFCC 損傷の評価"],
+  tech:["患側の手は無理に動かさず、痛みの少ない体位で（腹臥位で手を頭上に上げる体位がとれないことも）","薄いスライスの MPR と 3D"],
+  rep:["神経・血管障害を伴う変形（臨床で判断）"],
+  ddx:["舟状骨骨折","尺骨頭の骨折"],
+  techQ:QQ("橈骨遠位端骨折の患者の CT 撮影で配慮することは？","患側の手を無理に動かさず、痛みの少ない体位で撮る",["必ず手を頭上に伸ばしてもらう","手首を大きく曲げ伸ばしして位置を合わせる","固定具をすべて外す"],"無理な体位は痛みや骨片のずれの原因になります。"),
+  repQ:RR_ROUT("転倒した高齢者の手首の CT で、関節内に及ぶ橈骨遠位端骨折がある。神経症状はない。対応は？","骨折の所見として確実に報告します。")
+});
+
+C({id:"achilles", name:"アキレス腱断裂", reg:"骨・関節", sev:"urg", alias:"アキレス腱 スポーツ外傷 Thompson",
+  keys:["足関節・踵の痛み","歩行障害"],
+  v:[{tpl:"ankle-sag",m:"PDFS",wl:"脂肪抑制プロトン密度強調像 矢状断",cap:"アキレス腱が踵骨の付着部から約 4cm 上で途切れ、その間に液体（高信号）。断端は太く波打っています。",
+      les:`<ellipse cx="189" cy="118" rx="6" ry="14" fill="#e6e6e6"/><path d="M186 92 Q182 100 188 104" stroke="{lig}" stroke-width="12" fill="none"/>`,
+      ann:[[189,118,234,140,"断裂部の液体"],[186,96,234,72,"太くなった断端"]]}],
+  sx:["スポーツ中（ダッシュ・ジャンプ）に「バチッ」という音とともに、後ろから蹴られたような衝撃","つま先立ちができない","30〜50代のスポーツ愛好家に多い"],
+  ct:["腱の途絶（軟部条件）"],
+  mri:["腱の途絶、断端の距離（治療方針に関わる）","部分断裂・腱症との区別"],
+  tech:["足関節は軽い底屈位で（断端の距離が変わるので体位を記録）","超音波で診断されることも多い"],
+  rep:["（通常は速やかに担当医へ）"],
+  ddx:["腓腹筋の肉離れ","アキレス腱症・部分断裂"],
+  techQ:QQ("アキレス腱断裂の MRI で注意することは？","足関節の角度（底屈・背屈）で断端の距離が変わるので、体位を一定にし記録する",["足関節を強く背屈させて撮る","体位は毎回変えてよい","造影を必ず行う"],"断端の距離は保存療法か手術かの判断に関わります。"),
+  repQ:RR_ROUT("スポーツ中に受傷した患者の MRI で、アキレス腱の完全断裂がある。状態は安定。対応は？","整形外科の治療につながるよう確実に報告します。")
+});
+
+C({id:"calcaneus-fx", name:"踵骨骨折", reg:"骨・関節", sev:"urg", alias:"踵骨 転落 Böhler角 腰椎骨折合併",
+  keys:["足関節・踵の痛み","高エネルギー外傷","転倒","歩行障害"],
+  v:[{tpl:"ankle-sag",m:"CTB",wl:W.bone,cap:"踵骨の粉砕骨折。後距踵関節面が陥没し、踵骨が平たくつぶれています（Böhler 角の減少）。",
+      les:`<path d="M124 152 Q140 160 156 150" stroke="{soft}" stroke-width="5" fill="none"/><path d="M126 160 Q140 166 154 158" stroke="{bone}" stroke-width="3" fill="none"/><path d="M134 156 L158 196 M154 154 L178 194 M124 176 L196 172" stroke="#000" stroke-width="2"/>`,
+      ann:[[140,162,234,140,"陥没した関節面"],[166,184,234,214,"粉砕骨折"]]}],
+  sx:["高所からの転落・飛び降りで踵から着地したあとの強い痛み・腫れ","腰椎の圧迫・破裂骨折を合併しやすい（同時に評価）"],
+  ct:["関節内骨折の評価（後距踵関節面の陥没、骨片の数）","Böhler 角の減少","腰椎の合併損傷"],
+  mri:["通常は CT"],
+  tech:["両側の踵を撮る（両側骨折が多い・健側との比較）","転落外傷では腰椎も評価（医師と相談）"],
+  rep:["腰椎・骨盤の合併損傷","コンパートメント症候群が疑われる強い腫れ"],
+  ddx:["距骨骨折","踵骨の疲労骨折"],
+  techQ:QQ("転落による踵骨骨折の患者で、一緒に確認したい部位は？","腰椎（圧迫・破裂骨折の合併）",["頭頂部の皮膚","手指","甲状腺"],"踵から着地すると衝撃が脊椎に伝わり、腰椎骨折を合併しやすくなります。"),
+  repQ:RR("転落した患者の踵骨骨折の CT で、撮影範囲に入った腰椎にも破裂骨折がある。対応は？","合併する脊椎損傷として医師へ伝える","脊椎損傷は体位管理と治療方針に関わります。")
+});
+
+C({id:"shoulder-disl", name:"肩関節脱臼（Hill-Sachs 損傷・Bankart 損傷）", reg:"骨・関節", sev:"urg", alias:"前方脱臼 反復性脱臼 関節唇損傷",
+  keys:["肩の痛み","転倒"],
+  v:[{tpl:"shoulder-cor",m:"PDFS",wl:"脂肪抑制プロトン密度強調像 斜冠状断",cap:"上腕骨頭の後上外側の陥凹と骨髄浮腫（Hill-Sachs 損傷）、前下方の関節唇の剥離（Bankart 損傷）、関節液の貯留。",
+      les:`<path d="M176 118 Q182 128 178 140 Q172 130 176 118Z" fill="#000"/><ellipse cx="170" cy="130" rx="10" ry="12" fill="#a8a8a8" opacity="0.8"/><path d="M106 172 L116 176 L110 184Z" fill="{lig}" transform="translate(4,6)"/><path d="M108 174 L114 178" stroke="#e6e6e6" stroke-width="2"/><path d="M118 132 Q112 150 118 168" stroke="#e6e6e6" stroke-width="3" fill="none"/>`,
+      ann:[[176,128,234,116,"Hill-Sachs 損傷"],[112,178,6,206,"Bankart 損傷（関節唇の剥離）"],[118,150,6,150,"関節液"]]}],
+  sx:["転倒・スポーツで腕をひねって肩が外れる（前方脱臼が多い）","若年者は再脱臼（反復性脱臼）になりやすい"],
+  ct:["脱臼の確認、骨性 Bankart（関節窩の骨折）、Hill-Sachs 損傷の大きさ"],
+  mri:["関節唇・関節包・靱帯損傷（MR 関節造影が使われることも）","Hill-Sachs 損傷の骨髄浮腫"],
+  tech:["整復前の撮影では無理に腕を動かさない","関節窩の骨欠損評価に CT の 3D（上腕骨頭を除いた関節窩正面像）"],
+  rep:["整復されていない脱臼、骨折の合併、神経・血管障害"],
+  ddx:["後方脱臼（てんかん発作・感電後）","上腕骨近位端骨折"],
+  techQ:QQ("反復性肩関節脱臼で関節窩の骨欠損を評価しやすい CT の再構成は？","上腕骨頭を除いた関節窩正面の 3D 再構成",["肺野条件の横断","脳条件","MIP の冠状断"],"関節窩の欠損の大きさは手術方法の選択に関わります。"),
+  repQ:RR("肩の外傷で、CT では上腕骨頭が関節窩から外れたままになっており、手がしびれると訴えている。対応は？","整復されていない脱臼と神経症状として速やかに医師へ伝える","早期の整復が必要で、神経障害の評価も必要です。")
+});
+
+C({id:"septic-knee", name:"化膿性膝関節炎", reg:"骨・関節", sev:"crit", alias:"化膿性関節炎 関節液 骨髄炎",
+  keys:["膝の痛み・腫れ","関節の腫れ・熱感","発熱","免疫低下・糖尿病","歩行障害"],
+  v:[{tpl:"knee-sag",m:"PDFS",wl:"脂肪抑制プロトン密度強調像 矢状断",cap:"大量の関節液（膝蓋上嚢の拡大）、厚くなった滑膜、周囲の軟部組織の浮腫、骨端の骨髄浮腫。",
+      les:`<path d="M84 22 Q118 40 112 82 Q104 92 92 86 Q100 60 80 36Z" fill="#ececec"/><path d="M84 24 Q116 42 110 82" stroke="#6a6a6a" stroke-width="2" fill="none"/><path d="M156 124 Q170 130 170 150 L160 150Z" fill="#e6e6e6"/><ellipse cx="128" cy="160" rx="22" ry="10" fill="#9a9a9a" opacity="0.8"/>`,
+      ann:[[98,56,6,52,"大量の関節液"],[110,64,234,40,"厚くなった滑膜"],[128,160,6,200,"骨髄浮腫"]]}],
+  sx:["急に膝が腫れて熱を持ち、強く痛む、動かせない","発熱。糖尿病・関節リウマチ・人工関節・関節注射後"],
+  ct:["関節液、軟部組織の腫れ、骨破壊（進行例）"],
+  mri:["関節液、滑膜の肥厚・造影、骨髄浮腫（骨髄炎の合併）"],
+  tech:["診断は関節穿刺が最優先：画像で治療を遅らせない","造影の要否は医師判断"],
+  rep:["骨髄炎・膿瘍の合併"],
+  ddx:["痛風・偽痛風","関節リウマチ","外傷性関節血症"],
+  techQ:QQ("化膿性関節炎が疑われる患者について正しいのは？","診断と治療（関節穿刺・抗菌薬）を画像検査で遅らせないことが大切",["MRI を撮るまで治療を待つ","画像検査は不要","造影 MRI を必ず先に行う"],"化膿性関節炎は数日で軟骨が破壊されるため、迅速な対応が必要です。"),
+  repQ:RR("発熱と膝の腫れの患者。MRI で大量の関節液と、骨髄浮腫・骨の周りの膿瘍がある。対応は？","化膿性関節炎・骨髄炎の可能性として速やかに医師へ伝える","緊急の洗浄・ドレナージが必要になることがあります。")
+});
+
+C({id:"ifx", name:"大腿骨転子部骨折", reg:"骨・関節", sev:"urg", alias:"大腿骨近位部骨折 転子間骨折 高齢者 転倒",
+  keys:["股関節痛","転倒","歩行障害","高齢者"],
+  v:[{tpl:"hip-cor",m:"CTB",wl:W.bone,cap:"右大腿骨の大転子から小転子へ斜めに走る骨折線（転子部骨折）。",
+      les:`<path d="M42 134 L76 166" stroke="#000" stroke-width="2.6"/>`, ann:[[58,150,6,200,"転子部の骨折線"]]}],
+  sx:["高齢者の転倒後の股関節痛、立てない","頸部骨折より出血が多く、貧血になりやすい"],
+  ct:["骨折線の走行、骨片の数（小転子の骨片など）","不安定型か安定型か"],
+  mri:["X 線で分からない骨折の検出"],
+  tech:["痛みが強いので移動・体位変換は複数人で","手術計画に 3D 再構成"],
+  rep:["病的骨折の疑い（骨転移）"],
+  ddx:["大腿骨頸部骨折","恥骨・坐骨骨折"],
+  techQ:QQ("大腿骨近位部骨折の高齢者を撮影台に移すときの注意は？","複数人で、患肢を支えながら愛護的に移動する",["一人で引っ張って移す","患者に自分で移動してもらう","患肢を大きく回して位置を合わせる"],"骨片のずれや強い痛みを防ぎます。"),
+  repQ:RR_ROUT("転倒した高齢者の CT で大腿骨転子部骨折がある。全身状態は安定。対応は？","手術につながる骨折の所見として確実に報告します。")
+});
+
+C({id:"patella-fx", name:"膝蓋骨骨折", reg:"骨・関節", sev:"urg", alias:"膝蓋骨 伸展機構 横骨折",
+  keys:["膝の痛み・腫れ","転倒","歩行障害"],
+  v:[{tpl:"knee-sag",m:"CTB",wl:W.bone,cap:"膝蓋骨の横骨折で、上下の骨片が離れています（伸展機構の破綻）。関節内に血液。",
+      les:`<g transform="rotate(-8 70 98)"><ellipse cx="70" cy="98" rx="12" ry="23" fill="{fat}"/><ellipse cx="70" cy="84" rx="11" ry="9" fill="{marrow}" stroke="{bone}" stroke-width="2"/><ellipse cx="70" cy="114" rx="11" ry="9" fill="{marrow}" stroke="{bone}" stroke-width="2"/></g>`,
+      ann:[[70,99,6,80,"骨片の離開"]]}],
+  sx:["膝を強く打った・転倒したあとの膝前面の痛みと腫れ","膝を伸ばせない（伸展機構の破綻）"],
+  ct:["骨折の形（横骨折・粉砕骨折）、骨片の離開の程度","関節面の段差"],
+  mri:["通常は CT・X 線"],
+  tech:["矢状断と 3D 再構成","二分膝蓋骨（正常変異）との区別のため両側を比較することがある"],
+  rep:["（通常は速やかに担当医へ）"],
+  ddx:["二分膝蓋骨（上外側、辺縁がなめらか）","大腿四頭筋腱・膝蓋腱断裂"],
+  techQ:QQ("膝蓋骨の骨折と正常変異（二分膝蓋骨）を区別するときに役立つことは？","骨片の位置と辺縁の性状を見て、必要に応じて反対側と比べる",["肺野条件で見る","造影する","撮像範囲を股関節にする"],"二分膝蓋骨は上外側に多く、辺縁がなめらかで両側性のこともあります。"),
+  repQ:RR_ROUT("転倒した患者の膝の CT で、骨片の離開した膝蓋骨横骨折がある。状態は安定。対応は？","手術につながる骨折の所見として確実に報告します。")
+});
+
+</script>
+<script>/* data-v05-c.js */
+/* v0.5 追加症例（3）腹部・骨盤 */
+const KIDL = (fill, extra="") => `<g transform="rotate(25 176 154)"><ellipse cx="176" cy="154" rx="17" ry="24" fill="${fill}"/>${extra}</g>`;
+const KIDR = (fill, extra="") => `<g transform="rotate(-25 64 154)"><ellipse cx="64" cy="154" rx="17" ry="24" fill="${fill}"/>${extra}</g>`;
+const SPLEEN_UP = "M182 122 Q206 128 208 150 Q204 168 186 164 Q194 146 182 122Z";
+const PANC = "M104 112 Q130 100 160 96 Q178 94 186 104 Q176 110 158 108 Q132 112 112 124Z";
+
+C({id:"cirrhosis", name:"肝硬変", reg:"腹部・骨盤", sev:"rout", alias:"肝硬変 門脈圧亢進 脾腫 腹水 側副血行",
+  keys:["腹部膨満","黄疸","倦怠感","飲酒歴","血便・下血"],
+  v:[{tpl:"abd-upper",m:"CTC",wl:W.abd,cap:"肝表面が凸凹し、右葉が小さく尾状葉が大きくなっています。脾臓の腫大、腹水、胃周囲の静脈瘤（側副血行路）。",
+      les:`<path d="M24 120 Q26 70 92 58 Q60 70 34 110Z" fill="{fluid}"/>${dotsF([[34,98],[44,82],[60,70],[30,120],[36,146]],3,"{fat}")}<path d="M178 116 Q214 120 214 152 Q208 178 184 172 Q196 146 178 116Z" fill="{organ}"/>${dotsF([[150,124],[156,128],[146,130]],2.6,"{vessel}")}`,
+      ann:[[30,100,6,60,"凸凹した肝表面と腹水"],[200,150,234,126,"脾腫"],[152,126,234,156,"胃周囲の静脈瘤"]]}],
+  sx:["だるさ、むくみ、腹水によるお腹のはり、黄疸","吐血・下血（食道・胃静脈瘤の破裂）、意識障害（肝性脳症）","B 型・C 型肝炎、アルコール、脂肪肝炎"],
+  ct:["肝表面の凹凸、右葉の萎縮と尾状葉・左葉外側区の腫大","脾腫、腹水、側副血行路（食道・胃静脈瘤、脾腎短絡）","肝細胞癌の合併（ダイナミック CT）"],
+  mri:["EOB-MRI で肝細胞癌のスクリーニング","エラストグラフィで線維化の評価"],
+  tech:["肝細胞癌の評価にはダイナミック造影（動脈相・門脈相・平衡相）","腹水が多い患者は仰臥位で苦しいことがあり、体位に配慮"],
+  rep:["静脈瘤からの出血を疑う所見、肝細胞癌の破裂","門脈血栓"],
+  ddx:["慢性肝炎","肝の偽肝硬変（化学療法後の転移）"],
+  techQ:QQ("肝硬変の患者で肝細胞癌を評価するための CT の撮り方は？","ダイナミック造影（動脈相・門脈相・平衡相）",["単純 CT だけ","門脈相だけ","骨条件だけ"],"肝細胞癌は動脈相の濃染と後期相の washout で診断します。"),
+  repQ:RR_ROUT("肝硬変の定期検査の CT で、前回と比べて大きな変化はない。対応は？","変化のない慢性の所見です。")
+});
+
+C({id:"fatty-liver", name:"脂肪肝", reg:"腹部・骨盤", sev:"rout", alias:"脂肪肝 MASLD NAFLD 肝脾CT値比",
+  keys:["無症状（偶然発見）","飲酒歴","倦怠感"],
+  v:[{tpl:"abd-upper",m:"CT",wl:W.abd,cap:"単純 CT で肝臓が脾臓より暗い（CT 値が低い）。肝内の血管が相対的に白く浮き上がって見えます。",
+      les:`<path d="${LIVER_UP}" fill="#565656"/><g opacity="0.8"><path d="M106 150 Q90 120 70 90" stroke="#7a7a7a" stroke-width="3.2" fill="none"/><path d="M100 132 Q80 128 52 120" stroke="#7a7a7a" stroke-width="2.4" fill="none"/></g>`,
+      ann:[[60,120,6,96,"脾臓より暗い肝臓"],[196,144,234,126,"脾臓（比較）"]]}],
+  sx:["多くは無症状（健診で発見）","肥満・糖尿病・脂質異常症・飲酒"],
+  ct:["単純 CT で肝の CT 値が脾臓より低い（肝脾比 < 1）","まだらな脂肪沈着・部分的に脂肪が少ない部位（胆嚢周囲など）は腫瘍と間違えやすい"],
+  mri:["Dixon 法（opposed-phase での信号低下）で脂肪量を定量"],
+  tech:["脂肪肝の判定は単純 CT で行う（造影後は比較できない）","肝と脾に ROI を置いて CT 値を測る"],
+  rep:["（通常は待機的）"],
+  ddx:["びまん性の肝疾患（アミオダロン沈着は逆に高吸収）","まだら脂肪肝と腫瘍の区別"],
+  techQ:QQ("脂肪肝を CT で評価するときに正しいのは？","単純 CT で肝と脾の CT 値を比べる",["造影後の門脈相で比べる","肺野条件で見る","骨条件で見る"],"造影後は臓器ごとの造影の程度が違うため、脂肪の評価は単純 CT で行います。"),
+  repQ:RR_ROUT("健診の CT で、肝臓が脾臓より明らかに暗い。他に異常はない。対応は？","待機的な所見です。")
+});
+
+C({id:"hemangioma", name:"肝血管腫", reg:"腹部・骨盤", sev:"rout", alias:"海綿状血管腫 辺縁結節状濃染 fill-in",
+  keys:["無症状（偶然発見）"],
+  v:[{tpl:"abd-upper",m:"CTC",label:"造影CT 動脈相",wl:W.abd,cap:"腫瘤の辺縁が結節状（点状）に強く染まります。",
+      les:`<circle cx="70" cy="122" r="14" fill="#6a6a6a"/>${dotsF([[58,116],[62,130],[76,110],[82,126],[70,135]],3.2,"#e6e6e6")}`, ann:[[70,122,6,96,"辺縁の結節状濃染"]]},
+     {tpl:"abd-upper",m:"CTC",label:"造影CT 平衡相（数分後）",wl:W.abd,cap:"時間がたつと内側へ染まりが広がり（fill-in）、全体が血管と同じくらい白くなります。",
+      les:`<circle cx="70" cy="122" r="14" fill="#c0c0c0"/>`, ann:[[70,122,6,96,"遅れて全体が造影（fill-in）"]]}],
+  sx:["ほとんどが無症状で偶然見つかる良性腫瘍","大きいものはまれに痛み・出血・血小板減少"],
+  ct:["動脈相で辺縁から結節状に濃染、時間とともに内部へ広がり持続（fill-in）","造影剤の染まりは血管（大動脈・門脈）と同じくらい"],
+  mri:["T2 で強い高信号（電球のような明るさ）"],
+  tech:["数分後の遅延相まで撮ると fill-in が分かりやすい（施設プロトコルで）"],
+  rep:["（通常は待機的）"],
+  ddx:["肝細胞癌（washout）","転移性肝腫瘍（リング状）","肝膿瘍"],
+  techQ:QQ("肝血管腫の特徴的な造影パターンを確認するのに有用なのは？","遅延相（数分後）まで撮る",["動脈相だけ撮る","単純 CT だけ撮る","造影直後に終える"],"辺縁から中心へ広がって持続する造影（fill-in）が血管腫の特徴です。"),
+  repQ:RR_ROUT("健診の CT で、肝に辺縁から結節状に染まる腫瘤がある。患者は無症状。対応は？","待機的な所見です。")
+});
+
+C({id:"liver-mets", name:"転移性肝腫瘍", reg:"腹部・骨盤", sev:"rout", alias:"肝転移 大腸癌 リング状造影 target",
+  keys:["癌の既往","体重減少","無症状（偶然発見）","腹痛（右上腹部）"],
+  v:[{tpl:"abd-upper",m:"CTC",label:"造影CT 門脈相",wl:W.abd,cap:"肝内に多発する低吸収の腫瘤。辺縁がリング状に染まります（target）。",
+      les:[[60,110,9],[86,140,7],[108,96,6],[46,140,5]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#6a6a6a" stroke="#b6b6b6" stroke-width="1.8"/>`).join(""),
+      ann:[[60,110,6,80,"リング状に染まる結節"],[86,140,6,170,"多発"]]}],
+  sx:["癌の既往（大腸・胃・膵・乳腺・肺など）","多くは無症状で経過観察の CT で見つかる"],
+  ct:["門脈相で肝実質より低吸収の多発結節、辺縁のリング状造影","大腸癌の転移は石灰化することがある"],
+  mri:["EOB-MRI（肝細胞相で低信号）と DWI で小さな転移も検出"],
+  tech:["門脈相（肝実質が最もよく造影される時相）で撮る","経過観察は同じ条件で比較"],
+  rep:["（通常は待機的）"],
+  ddx:["肝嚢胞（造影されない）","血管腫","肝膿瘍"],
+  techQ:QQ("多くの肝転移を見つけやすい造影の時相は？","門脈相（肝実質が最もよく造影される時相）",["早期動脈相だけ","単純 CT だけ","造影 10 分後だけ"],"乏血性の転移は、白く造影された肝実質の中で黒く抜けて見えます。"),
+  repQ:RR_ROUT("大腸癌術後の経過観察 CT で、肝に新しい結節が2個ある。患者は無症状。対応は？","重要な所見ですが緊急ではありません。技師から患者さんに説明はしません。")
+});
+
+C({id:"pvt", name:"門脈血栓症", reg:"腹部・骨盤", sev:"urg", alias:"門脈血栓 肝硬変 腸管虚血",
+  keys:["腹痛（上腹部）","腹痛（腹部全体）","発熱","腹部膨満"],
+  v:[{tpl:"abd-upper",m:"CTC",label:"造影CT 門脈相",wl:W.abd,cap:"本来白く造影される門脈の中に、造影されない血栓（欠損）。",
+      les:`<ellipse cx="96" cy="124" rx="7" ry="5" fill="#6a6a6a" stroke="#d0d0d0" stroke-width="1.2"/>`, ann:[[96,124,6,120,"門脈内の血栓"]]}],
+  sx:["腹痛、発熱（急性期）、無症状のことも","肝硬変、腹部の炎症（膵炎・虫垂炎・憩室炎）、腫瘍、手術後、凝固異常"],
+  ct:["門脈相で門脈内の造影欠損","上腸間膜静脈に及ぶと腸管虚血の危険","慢性期は門脈の海綿状変化（周囲に細い側副血管）"],
+  mri:["必要に応じて"],
+  tech:["門脈が十分に造影される時相（門脈相）で撮る。動脈相だけでは混合不良で偽の欠損に見えることがある"],
+  rep:["上腸間膜静脈まで及ぶ血栓、腸管の造影不良"],
+  ddx:["混合アーチファクト（動脈相で造影剤と血液が混ざらない）","腫瘍栓（造影される）"],
+  techQ:QQ("門脈血栓の評価で注意すべき偽の所見は？","動脈相では造影剤が混ざりきらず、門脈に偽の欠損が見えることがある",["門脈相では必ず欠損が見える","単純 CT で血栓は必ず白く写る","骨条件で評価する"],"門脈の評価は十分に造影された門脈相で行います。"),
+  repQ:RR("腹痛の患者の造影 CT で、門脈から上腸間膜静脈に血栓があり、小腸の壁が厚くなっている。対応は？","腸管虚血の危険がある血栓として直ちに医師へ伝える","抗凝固療法など早期治療が必要です。")
+});
+
+C({id:"splenic-inf", name:"脾梗塞", reg:"腹部・骨盤", sev:"urg", alias:"脾梗塞 心房細動 塞栓",
+  keys:["腹痛（上腹部）","発熱","心房細動・心疾患"],
+  v:[{tpl:"abd-upper",m:"CTC",wl:W.abd,cap:"脾臓の外側に、くさび形の造影されない領域。",
+      les:`<path d="M196 128 L208 142 L200 152 L188 140Z" fill="#5c5c5c"/>`, ann:[[198,140,234,126,"くさび形の造影不良"]]}],
+  sx:["左上腹部痛、発熱","心房細動・心内膜炎（塞栓）、血液疾患、膵炎"],
+  ct:["脾臓の被膜に基部をもつくさび形の造影不良","多発する場合は塞栓源の検索（心臓）"],
+  mri:["必要に応じて"],
+  tech:["動脈相の脾臓はまだらに造影されるため、門脈相で判断"],
+  rep:["脾破裂・膿瘍の合併、他臓器（腎・腸管）の塞栓"],
+  ddx:["動脈相の正常な不均一造影","脾損傷","脾膿瘍"],
+  techQ:QQ("脾梗塞を判断するのに適した時相は？","門脈相",["早期動脈相","単純 CT だけ","骨条件"],"動脈相では正常の脾臓もまだらに造影され、梗塞と区別しにくくなります。"),
+  repQ:RR("心房細動の患者の腹痛。CT で脾梗塞に加え、腎臓にも楔状の造影不良と、腸管の造影不良がある。対応は？","多発塞栓（腸管虚血を含む）として直ちに医師へ伝える","腸管虚血は緊急の治療が必要です。")
+});
+
+C({id:"adrenal-adenoma", name:"副腎腺腫", reg:"腹部・骨盤", sev:"rout", alias:"副腎偶発腫 原発性アルドステロン症 クッシング",
+  keys:["無症状（偶然発見）","高血圧"],
+  v:[{tpl:"abd-upper",m:"CT",wl:W.abd,cap:"左副腎に境界明瞭な小結節。単純 CT で CT 値が低い（10 HU 以下：脂肪を多く含む腺腫を示唆）。",
+      les:`<circle cx="146" cy="150" r="7" fill="#454545"/>`, ann:[[146,150,234,156,"低吸収の副腎結節"]]}],
+  sx:["多くは無症状で他の検査で偶然見つかる","ホルモンを作る場合：高血圧・低カリウム（アルドステロン）、満月様顔貌（コルチゾール）"],
+  ct:["単純 CT で 10 HU 以下の低吸収は腺腫を示唆","造影後の washout（遅延相で速く抜ける）","大きさ・増大速度"],
+  mri:["opposed-phase で信号が低下（脂肪を含む）"],
+  tech:["単純 CT で CT 値を測定（ROI は結節の内側 2/3 程度）","副腎プロトコル（単純・門脈相・15 分後）で washout 率を計算する施設もある"],
+  rep:["（通常は待機的）"],
+  ddx:["褐色細胞腫","副腎転移","副腎癌（大きい）"],
+  techQ:QQ("副腎結節が腺腫かどうかを判断する手がかりとして技師ができることは？","単純 CT で結節の CT 値を測定する",["造影後の画像だけで判断する","骨条件で見る","肺野条件で見る"],"脂肪を多く含む腺腫は単純 CT で低い CT 値を示します。"),
+  repQ:RR_ROUT("健診の CT で、左副腎に 1.5cm の低吸収結節がある。患者は無症状。対応は？","待機的な所見です。")
+});
+
+C({id:"renal-inf", name:"腎梗塞", reg:"腹部・骨盤", sev:"urg", alias:"腎梗塞 心房細動 cortical rim sign",
+  keys:["側腹部痛","腹痛（腹部全体）","血尿","心房細動・心疾患"],
+  v:[{tpl:"abd-kidney",m:"CTC",wl:W.abd,cap:"左腎にくさび形の造影されない領域。被膜直下だけが薄く造影されています（cortical rim sign）。",
+      les:KIDL("{organ}",`<path d="M170 132 L192 140 L190 166 L170 158Z" fill="#555"/><path d="M190 140 L190 166" stroke="#c4c4c4" stroke-width="1.6"/>`),
+      ann:[[184,150,234,110,"くさび形の造影不良"],[194,156,234,190,"cortical rim sign"]]}],
+  sx:["突然の側腹部痛（尿管結石と間違えやすい）、血尿","心房細動、心内膜炎、大動脈解離、凝固異常"],
+  ct:["くさび形の造影不良、cortical rim sign（被膜下の側副血行で薄く造影）","腎動脈の閉塞・解離"],
+  mri:["造影剤が使えない場合に"],
+  tech:["腎実質相で評価","塞栓源（心臓・大動脈）の評価のため撮像範囲を医師と相談"],
+  rep:["他臓器（脾・腸管）の塞栓、大動脈解離"],
+  ddx:["腎盂腎炎（線状・縞状）","腎損傷","腎腫瘍"],
+  techQ:QQ("腎梗塞と腎盂腎炎を区別しやすい所見は？","くさび形の造影不良に、被膜直下だけが造影される cortical rim sign",["腎臓の大きさだけ","尿管の太さ","肝臓の濃度"],"rim sign は梗塞を示唆する所見です。"),
+  repQ:RR("尿管結石疑いの患者の造影 CT で、結石はなく腎臓に楔状の造影不良と腎動脈の途絶がある。対応は？","腎梗塞として直ちに医師へ伝える","腎臓を救うために早期の治療が必要です。")
+});
+
+C({id:"adpkd", name:"常染色体顕性多発性嚢胞腎（ADPKD）", reg:"腹部・骨盤", sev:"rout", alias:"多発性嚢胞腎 嚢胞腎 透析 脳動脈瘤 腎容積",
+  keys:["腎不全・透析","側腹部痛","血尿","高血圧","腹部膨満"],
+  v:[{tpl:"abd-kidney",m:"CT",wl:W.abd,cap:"両側の腎臓が大きく腫れ、大小多数の嚢胞で置き換わっています。肝臓にも嚢胞。",
+      les:`${KIDR("{organ}")}${KIDL("{organ}")}<g transform="rotate(-25 64 154)"><ellipse cx="64" cy="154" rx="26" ry="36" fill="{organ}"/></g><g transform="rotate(25 176 154)"><ellipse cx="176" cy="154" rx="26" ry="36" fill="{organ}"/></g>${[[56,140,8],[70,160,7],[60,176,6],[74,140,5],[48,158,5],[170,140,8],[184,160,7],[176,178,6],[164,160,5],[190,138,5]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#3e3e3e"/>`).join("")}${dotsF([[50,96],[70,88],[40,112]],5,"#3e3e3e")}`,
+      ann:[[56,140,6,180,"腎の多発嚢胞"],[176,160,234,170,"両側の腎腫大"],[50,96,6,70,"肝嚢胞"]]}],
+  sx:["高血圧、側腹部痛、血尿、お腹のはり","家族歴。腎機能が徐々に低下し、透析導入の原因になる","脳動脈瘤の合併（くも膜下出血の家族歴）"],
+  ct:["両側腎の多発嚢胞と腫大、肝嚢胞","嚢胞内出血（高吸収）、感染、結石"],
+  mri:["腎容積の測定（治療の適応判断・経過観察）","嚢胞出血・感染の評価"],
+  tech:["腎容積の評価は MRI または CT で同じ条件で継続（施設の方針で）","腎機能低下時の造影剤使用は医師判断","脳動脈瘤のスクリーニングとして頭部 MRA が行われることがある"],
+  rep:["嚢胞感染・出血、急な腎腫大"],
+  ddx:["単純性腎嚢胞の多発","後天性嚢胞性腎疾患（透析患者：腎は小さい）"],
+  techQ:QQ("多発性嚢胞腎の経過観察で大切なことは？","腎容積を比較できるよう同じ撮像条件・方法で継続する",["毎回違う方法で撮る","片側の腎だけ撮る","腎機能に関係なく必ず造影する"],"腎容積の増え方が治療方針の判断に使われます。"),
+  repQ:RR_ROUT("多発性嚢胞腎の定期検査の MRI で、腎容積が前回とほぼ同じ。対応は？","変化のない慢性の所見です。")
+});
+
+C({id:"aml", name:"腎血管筋脂肪腫", reg:"腹部・骨盤", sev:"rout", alias:"AML 脂肪を含む腎腫瘍 結節性硬化症 腫瘍内出血",
+  keys:["無症状（偶然発見）","側腹部痛","血尿"],
+  v:[{tpl:"abd-kidney",m:"CT",wl:W.abd,cap:"左腎から外側へ突出する腫瘤の中に、脂肪と同じ CT 値の領域（マイナスの CT 値）。",
+      les:`<circle cx="190" cy="148" r="13" fill="#3a3a3a"/>${dotsF([[186,144],[194,152]],2.4,"#7a7a7a")}`, ann:[[190,148,234,110,"脂肪を含む腎腫瘤"]]}],
+  sx:["多くは無症状で偶然見つかる","大きいと（4cm 以上）出血の危険：突然の腹痛・ショック","結節性硬化症では両側・多発"],
+  ct:["腎腫瘤内の脂肪（CT 値 -20 HU 以下）が診断の決め手","腫瘍内・腎周囲の出血、動脈瘤"],
+  mri:["脂肪の確認（脂肪抑制で信号低下）","脂肪の少ないタイプは腎細胞癌との区別が難しい"],
+  tech:["薄いスライスの単純 CT で脂肪の CT 値を測る","出血を疑う場合は動脈相で動脈瘤・造影剤漏出を評価"],
+  rep:["腫瘍内・腎周囲の出血（Wunderlich 症候群）"],
+  ddx:["腎細胞癌（まれに脂肪を含む）","腎周囲の脂肪肉腫"],
+  techQ:QQ("腎腫瘤が血管筋脂肪腫かどうかを判断するのに役立つことは？","薄いスライスの単純 CT で、腫瘤内の脂肪の CT 値を測る",["造影後の画像だけを見る","骨条件で見る","肺野条件で見る"],"腫瘤内に脂肪があれば血管筋脂肪腫を強く示唆します。"),
+  repQ:RR("腎血管筋脂肪腫の患者の突然の腹痛。CT で腫瘍の周りに大きな血腫があり、血圧が下がってきた。対応は？",V5_NOW,"腫瘍出血は塞栓術が必要になることがあります。")
+});
+
+C({id:"bladder-ca", name:"膀胱癌", reg:"腹部・骨盤", sev:"rout", alias:"膀胱腫瘍 無症候性肉眼的血尿 尿路上皮癌",
+  keys:["血尿","排尿時痛・頻尿","喫煙歴","高齢者"],
+  v:[{tpl:"pelvis",m:"CTC",wl:W.abd,cap:"膀胱の後壁から内腔へ突出する、造影される乳頭状の腫瘍。",
+      les:`<path d="M114 122 Q118 110 128 112 Q136 116 132 124Z" fill="#a8a8a8"/>`, ann:[[126,118,234,60,"造影される膀胱の腫瘍"]]},
+     {tpl:"pelvis",m:"T2",wl:"T2強調像",cap:"T2 では明るい尿の中で、腫瘍は中間の信号。膀胱壁の黒い筋層が保たれているかで深達度を評価します。",
+      les:`<path d="M114 122 Q118 110 128 112 Q136 116 132 124Z" fill="#7a7a7a"/><ellipse cx="120" cy="104" rx="28" ry="20" fill="none" stroke="#1a1a1a" stroke-width="2"/>`,
+      ann:[[126,118,234,60,"腫瘍"],[146,104,234,96,"膀胱壁の筋層（黒い線）"]]}],
+  sx:["痛みのない血尿（肉眼的血尿）","頻尿・排尿時痛","喫煙、化学物質への曝露、高齢者"],
+  ct:["膀胱壁から突出する腫瘤・壁肥厚、造影される","排泄相で上部尿路（腎盂・尿管）の腫瘍も確認","リンパ節・骨転移"],
+  mri:["T2・DWI・ダイナミック造影で筋層への浸潤（VI-RADS）"],
+  tech:["血尿の精査 CT では排泄相（尿路相）を含めることがある（施設プロトコル）","MRI は膀胱を適度に膨らませた状態で撮る"],
+  rep:["膀胱タンポナーデ（血の塊で尿が出ない）、水腎症"],
+  ddx:["前立腺肥大の膀胱内突出","血の塊（造影されない）","膀胱炎による壁肥厚"],
+  techQ:QQ("膀胱癌の MRI で筋層浸潤を評価するときに大切なことは？","膀胱を適度に膨らませた状態で撮る",["膀胱を空にしてから撮る","造影は行わない","厚いスライスで撮る"],"膀胱がしぼんでいると壁が厚く見え、腫瘍の深さを正しく評価できません。"),
+  repQ:RR_ROUT("血尿の精査の CT で膀胱後壁に乳頭状の腫瘍がある。水腎症はなく状態は安定。対応は？","重要な所見ですが待機的に扱います。")
+});
+
+C({id:"prostate-ca", name:"前立腺癌", reg:"腹部・骨盤", sev:"rout", alias:"前立腺癌 PSA PI-RADS 辺縁域 骨転移",
+  keys:["無症状（偶然発見）","排尿・排便障害","腰痛","高齢者"],
+  v:[{tpl:"pelvis-m",m:"T2",wl:"T2強調像",cap:"本来明るい辺縁域（前立腺の外側後方）の右側に、黒い（低信号）の結節。",
+      les:`<ellipse cx="108" cy="132" rx="7" ry="5" fill="#3a3a3a"/>`, ann:[[108,132,6,150,"辺縁域の低信号結節"]]},
+     {tpl:"pelvis-m",m:"DWI",wl:"DWI（高 b 値）",cap:"同じ部分が DWI で強い高信号（ADC 低下）。",
+      les:`<ellipse cx="108" cy="132" rx="7" ry="5" fill="#e6e6e6"/>`, ann:[[108,132,6,150,"DWI 高信号"]]}],
+  sx:["早期は無症状（PSA 高値で発見）","進行すると排尿障害、骨転移による腰痛・骨折"],
+  ct:["局所の評価は困難。リンパ節・骨転移（造骨性）の評価"],
+  mri:["T2・DWI・ダイナミック造影を組み合わせて評価（PI-RADS）","辺縁域の癌は T2 低信号・DWI 高信号","被膜外浸潤・精嚢浸潤"],
+  tech:["直腸のガスや動きはアーチファクトの原因：前処置（排便・鎮痙剤）は施設の手順で","高 b 値の DWI を含める","生検後の出血で評価しにくくなるため、MRI を生検前に撮ることが多い"],
+  rep:["（通常は待機的）骨転移による脊髄圧迫"],
+  ddx:["前立腺炎","生検後の出血","前立腺肥大の結節（移行域）"],
+  techQ:QQ("前立腺 MRI で DWI の画質を落とす原因になりやすいものは？","直腸内のガス",["膀胱内の尿","大腿骨の骨髄","皮下脂肪"],"直腸のガスは磁化率アーチファクトで DWI をゆがめます。前処置で減らす工夫をします。"),
+  repQ:RR_ROUT("PSA 高値の精査の前立腺 MRI で、辺縁域に T2 低信号・DWI 高信号の結節がある。対応は？","重要な所見ですが待機的に扱います。")
+});
+
+C({id:"emph-cystitis", name:"気腫性膀胱炎", reg:"腹部・骨盤", sev:"urg", alias:"気腫性膀胱炎 糖尿病 ガス産生菌",
+  keys:["排尿時痛・頻尿","血尿","腹痛（下腹部）","発熱","免疫低下・糖尿病"],
+  v:[{tpl:"pelvis",m:"CT",wl:W.abd,cap:"膀胱壁の中に輪状のガスと、膀胱内の空気。",
+      les:`<ellipse cx="120" cy="104" rx="30" ry="22" fill="none" stroke="#000" stroke-width="2.6" stroke-dasharray="3 1.6"/><path d="M100 92 Q120 80 140 92 Z" fill="#000"/>`,
+      ann:[[148,104,234,60,"膀胱壁内のガス"],[120,88,234,30,"膀胱内の空気"]]}],
+  sx:["排尿時痛・頻尿・血尿、下腹部痛、発熱","糖尿病の女性に多い"],
+  ct:["膀胱壁内のガス（輪状）、膀胱内の空気","腎・尿管への波及（気腫性腎盂腎炎）"],
+  mri:["通常行わない"],
+  tech:["肺野条件など広いウィンドウでガスを確認","カテーテル挿入後の空気との区別：問診で確認"],
+  rep:["腎・尿管への波及、腹腔内への穿孔"],
+  ddx:["尿道カテーテル挿入による膀胱内の空気","膀胱腸瘻（大腸憩室炎・腫瘍）"],
+  techQ:QQ("膀胱内に空気を見たとき、区別のために確認したいことは？","尿道カテーテルの挿入や処置の有無",["身長","眼鏡の有無","最終の飲水量だけ"],"カテーテル操作でも膀胱内に空気が入ります。壁内のガスは気腫性膀胱炎を示唆します。"),
+  repQ:RR("糖尿病患者の膀胱炎。CT で膀胱壁内のガスに加え、腎周囲にもガスがある。対応は？","気腫性腎盂腎炎への波及として直ちに医師へ伝える","重症の感染で、緊急の治療が必要です。")
+});
+
+C({id:"carcinomatosis", name:"腹膜播種（癌性腹膜炎）", reg:"腹部・骨盤", sev:"rout", alias:"腹膜播種 omental cake 腹水 卵巣癌 胃癌",
+  keys:["腹部膨満","体重減少","癌の既往","腹痛（腹部全体）","嘔吐・嘔気"],
+  v:[{tpl:"abd-mid",m:"CTC",wl:W.abd,cap:"腹壁の下の大網が板状に厚くなり（omental cake）、腹水と腹膜の結節。",
+      les:`<path d="M48 64 Q120 52 192 64 L188 76 Q120 66 52 78Z" fill="#7a7a7a"/><path d="M26 112 Q22 150 44 182 Q32 150 34 110Z" fill="{fluid}"/><path d="${mirrorX("M26 112 Q22 150 44 182 Q32 150 34 110Z")}" fill="{fluid}"/>${dotsF([[60,70],[100,64],[150,66]],3,"#9a9a9a")}`,
+      ann:[[120,68,234,30,"omental cake（大網の肥厚）"],[30,150,6,206,"腹水"]]}],
+  sx:["お腹のはり（腹水）、食欲低下、体重減少","腸閉塞（嘔吐・腹痛）","胃癌・卵巣癌・膵癌・大腸癌など"],
+  ct:["腹水、大網の肥厚（omental cake）、腹膜の結節・肥厚","腸間膜の肥厚・短縮、腸閉塞"],
+  mri:["DWI で小さな播種を検出"],
+  tech:["門脈相で腹膜の結節を評価","腹水が多い患者は仰臥位で苦しいことがあり、体位に配慮"],
+  rep:["腸閉塞、水腎症"],
+  ddx:["結核性腹膜炎","腹膜中皮腫","大網梗塞"],
+  techQ:QQ("腹水が多く仰臥位で苦しそうな患者の撮影で配慮することは？","撮影時間を短くし、可能な範囲で楽な体位を工夫する",["長い息止めを繰り返す","腹部を強く圧迫する","体位を変えずに長時間待たせる"],"腹水で横隔膜が押し上げられ、仰臥位で呼吸が苦しくなることがあります。"),
+  repQ:RR("腹膜播種の患者の CT で、小腸が拡張し閉塞部がある。嘔吐を繰り返している。対応は？","腸閉塞として医師へ伝える","減圧などの処置が必要になります。")
+});
+
+C({id:"gastric-ca", name:"胃癌", reg:"腹部・骨盤", sev:"rout", alias:"胃癌 スキルス 壁肥厚 リンパ節転移",
+  keys:["腹痛（上腹部）","体重減少","血便・下血","嘔吐・嘔気","無症状（偶然発見）"],
+  v:[{tpl:"abd-upper",m:"CTC",wl:W.abd,cap:"胃の壁が不整に厚くなり、強く造影されています。胃周囲にリンパ節腫大。",
+      les:`<path d="M140 104 Q150 124 176 124 Q192 118 194 102" stroke="#a6a6a6" stroke-width="8" fill="none"/>${dotsF([[150,132],[160,136]],4,"#8a8a8a")}`,
+      ann:[[168,120,234,72,"胃壁の不整な肥厚"],[156,134,234,170,"リンパ節"]]}],
+  sx:["早期は無症状（検診・内視鏡で発見）","みぞおちの痛み、食欲低下、体重減少、黒色便・貧血","スキルス胃癌：胃全体が硬く厚くなる"],
+  ct:["胃壁の限局性・びまん性の肥厚と造影","リンパ節・肝・腹膜への転移の評価"],
+  mri:["必要に応じて"],
+  tech:["発泡剤や水で胃を膨らませると壁の評価がしやすい（施設プロトコル）","動脈相〜門脈相で壁の造影を評価"],
+  rep:["穿孔、出血、幽門狭窄による胃の拡張"],
+  ddx:["胃が膨らんでいないための見かけの壁肥厚","悪性リンパ腫","胃潰瘍"],
+  techQ:QQ("胃癌の CT で胃壁を正しく評価するための工夫は？","水や発泡剤で胃を十分に膨らませる",["絶食をやめて食事をしてから撮る","胃をしぼませて撮る","単純 CT だけにする"],"胃がしぼんでいると正常な壁も厚く見え、病変の評価が難しくなります。"),
+  repQ:RR_ROUT("食欲不振の精査の CT で、胃壁の不整な肥厚とリンパ節腫大がある。状態は安定。対応は？","重要な所見ですが待機的に扱います。")
+});
+
+C({id:"gi-bleed", name:"消化管出血（造影剤の血管外漏出）", reg:"腹部・骨盤", sev:"crit", alias:"下部消化管出血 憩室出血 extravasation",
+  keys:["血便・下血","ショック・血圧低下","失神","抗凝固薬の内服","高齢者"],
+  v:[{tpl:"abd-mid",m:"CTC",label:"造影CT 動脈相",wl:W.abd,cap:"上行結腸の内腔に、動脈相で造影剤のしみ出し（血管外漏出）。",
+      les:`<path d="M36 124 Q44 122 46 130 Q42 134 38 132Z" fill="#efefef"/>`, ann:[[42,128,6,90,"造影剤の血管外漏出"]]},
+     {tpl:"abd-mid",m:"CTC",label:"造影CT 遅延相",wl:W.abd,cap:"遅延相では漏れた造影剤が腸管内に広がり、形が変わります（活動性出血の証拠）。",
+      les:`<path d="M30 132 Q42 120 54 132 Q50 142 42 144 Q32 142 30 132Z" fill="#dcdcdc"/>`, ann:[[42,134,6,90,"広がった造影剤"]]}],
+  sx:["鮮血便・黒色便、めまい、失神、ショック","大腸憩室出血（高齢者・抗血栓薬）、潰瘍、血管異形成"],
+  ct:["単純 CT：腸管内の高吸収（凝血塊）","動脈相で造影剤の漏出、遅延相で広がる（活動性出血）"],
+  mri:["急性期は CT"],
+  tech:["単純＋動脈相＋遅延相の多相撮影（単純で高吸収の便・薬と区別）","造影剤漏出は即時に医師へ（内視鏡・塞栓術の判断）","撮影中の血圧低下に注意"],
+  rep:["造影剤の血管外漏出（最優先で共有）"],
+  ddx:["腸管内の高吸収の便・薬剤・金属","経口造影剤"],
+  techQ:QQ("消化管出血の CT で単純 CT を撮る理由は？","もともと腸管内にある高吸収（便・薬剤など）と造影剤の漏出を区別するため",["被ばくを減らすため","造影剤の量を減らすため","骨折を見るため"],"単純 CT で白いものが、造影後に新しく出たのか比べることで漏出を判断します。"),
+  repQ:RR("下血で搬送された患者の CT。動脈相で上行結腸内に造影剤の漏出があり、遅延相で広がっている。対応は？","活動性出血として直ちに医師へ伝える","内視鏡治療や塞栓術の判断につながります。")
+});
+
+C({id:"cecal-volvulus", name:"盲腸軸捻転", reg:"腹部・骨盤", sev:"crit", alias:"盲腸捻転 移動盲腸 whirl",
+  keys:["腹部膨満","腹痛（腹部全体）","嘔吐・嘔気"],
+  v:[{tpl:"abd-mid",m:"CT",wl:W.abd,cap:"盲腸が大きく拡張して左上腹部へ移動し、右下腹部に本来の盲腸がありません。根元で腸間膜がねじれています。",
+      les:`<ellipse cx="150" cy="86" rx="46" ry="30" fill="#000" stroke="{soft}" stroke-width="3"/><path d="M126 112 Q140 120 150 116 Z" fill="{fluid}"/><circle cx="62" cy="138" r="10" fill="#4c4c4c"/><path d="M62 138 m-2 0 a2 2 0 1 1 4 0 a5 5 0 1 1 -10 0 a8 8 0 1 1 16 0" stroke="#c6c6c6" stroke-width="2" fill="none"/><circle cx="42" cy="130" r="16.5" fill="{fat}"/>`,
+      ann:[[150,86,234,40,"拡張し移動した盲腸"],[62,138,6,180,"ねじれた腸間膜"]]}],
+  sx:["急な腹痛、腹部膨満、嘔吐","盲腸が固定されていない（移動盲腸）人に起こる"],
+  ct:["大きく拡張した盲腸が中腹部〜左上腹部に移動","whirl sign、回腸の拡張","壁の造影不良・壁内ガス（壊死）"],
+  mri:["通常は CT"],
+  tech:["造影で腸管壁の血流を評価（医師判断）","冠状断でねじれと位置関係を確認"],
+  rep:["壊死・穿孔を疑う所見"],
+  ddx:["S 状結腸軸捻転","大腸の偽性腸閉塞（Ogilvie 症候群）"],
+  techQ:QQ("盲腸軸捻転と S 状結腸軸捻転を区別するのに役立つ再構成は？","冠状断（拡張した腸管の連続と位置を見る）",["骨条件の横断","肺野条件","MIP"],"どの腸管がどこへ移動しているかは冠状断で追うと分かりやすくなります。"),
+  repQ:RR("腹部膨満の患者の CT で、盲腸が左上腹部まで拡張・移動し、壁内にガスがある。対応は？",V5_NOW,"盲腸軸捻転は内視鏡での整復が難しく、緊急手術が多い疾患です。")
+});
+
+C({id:"inguinal-hernia", name:"鼠径ヘルニア嵌頓", reg:"腹部・骨盤", sev:"crit", alias:"脱腸 嵌頓 腸閉塞 鼠径部の腫れ",
+  keys:["鼠径部・大腿内側の痛み","腹痛（下腹部）","嘔吐・嘔気","腹部膨満"],
+  v:[{tpl:"pelvis",m:"CTC",wl:W.abd,cap:"右鼠径部（大腿動静脈の前内側）に、腹壁から脱出した小腸。周囲の脂肪が毛羽立っています。",
+      les:`<ellipse cx="90" cy="70" rx="16" ry="12" fill="#4e4e4e"/><circle cx="90" cy="70" r="9" fill="{fluid}" stroke="#bcbcbc" stroke-width="2.2"/>`,
+      ann:[[90,70,6,40,"脱出した小腸"]]}],
+  sx:["鼠径部のふくらみが戻らない、痛い、赤い","嘔吐・腹部膨満（腸閉塞）","高齢男性に多い"],
+  ct:["鼠径管内の腸管・脂肪の脱出","口側腸管の拡張（腸閉塞）","嵌頓腸管の壁肥厚・造影不良（絞扼）"],
+  mri:["通常は CT"],
+  tech:["撮像範囲に鼠径部（恥骨より下）まで含める","冠状断・矢状断でヘルニアの出口を評価"],
+  rep:["嵌頓・絞扼を疑う所見"],
+  ddx:["大腿ヘルニア","リンパ節腫大","精索水腫"],
+  techQ:QQ("鼠径ヘルニアの嵌頓が疑われる腸閉塞の CT で大切な撮像範囲は？","恥骨より下の鼠径部まで含める",["腎臓の高さまで","上腹部だけ","胸部まで"],"範囲が足りないとヘルニアの出口が写らず、腸閉塞の原因を見逃します。"),
+  repQ:RR("鼠径部の腫れが戻らない患者の CT で、脱出した小腸の壁が造影されず、腹水がある。対応は？","絞扼を伴う嵌頓ヘルニアとして直ちに医師へ伝える","腸管壊死の前の緊急手術が必要です。")
+});
+
+C({id:"crohn", name:"クローン病", reg:"腹部・骨盤", sev:"urg", alias:"炎症性腸疾患 回腸末端 comb sign 瘻孔 狭窄",
+  keys:["腹痛（右下腹部）","下痢","体重減少","発熱","血便・下血"],
+  v:[{tpl:"abd-low",m:"CTC",wl:W.abd,cap:"回腸末端の壁が厚く、層状に造影されています（粘膜の強い造影）。腸間膜の直血管が櫛の歯状に目立ちます（comb sign）。",
+      les:`<circle cx="88" cy="106" r="12" fill="#9e9e9e"/><circle cx="88" cy="106" r="7" fill="#5a5a5a"/><circle cx="88" cy="106" r="3" fill="{fluid}"/><path d="M100 102 L112 96 M100 108 L114 108 M98 114 L110 120 M96 96 L104 86" stroke="{vessel}" stroke-width="1.6"/>`,
+      ann:[[88,106,6,90,"回腸末端の壁肥厚"],[110,108,234,120,"comb sign"]]}],
+  sx:["若年者の腹痛（右下腹部）、下痢、体重減少、発熱","肛門病変（痔瘻）"],
+  ct:["回腸末端を中心とした区域性の壁肥厚（飛び石状）","comb sign、周囲のリンパ節","合併症：狭窄、瘻孔、膿瘍"],
+  mri:["MR enterography（被ばくがなく若年者の経過観察に有用）","DWI で活動性の評価"],
+  tech:["小腸を経口造影剤（水など）で拡張させる（CT/MR enterography）","若年者が多く繰り返し検査するので被ばくに配慮（MRI の活用）"],
+  rep:["穿孔、膿瘍、腸閉塞"],
+  ddx:["感染性腸炎（エルシニアなど）","腸結核","悪性リンパ腫"],
+  techQ:QQ("若年のクローン病患者の経過観察で、被ばくを減らすために使われる検査は？","MR enterography",["毎回の造影 CT","PET-CT","単純 X 線だけ"],"繰り返し検査が必要な若年者には、被ばくのない MRI が役立ちます。"),
+  repQ:RR("クローン病の患者の CT で、回腸の周りに膿瘍と腸管外のガスがある。対応は？","膿瘍・穿孔として医師へ伝える","ドレナージ・手術など治療方針が変わります。")
+});
+
+C({id:"uc", name:"潰瘍性大腸炎", reg:"腹部・骨盤", sev:"urg", alias:"炎症性腸疾患 中毒性巨大結腸 直腸から連続",
+  keys:["血便・下血","下痢","腹痛（左下腹部）","発熱"],
+  v:[{tpl:"abd-mid",m:"CTC",wl:W.abd,cap:"上行結腸・下行結腸の壁が全周性に連続して厚くなり、ハウストラ（ひだ）が消えています。",
+      les:`<circle cx="42" cy="130" r="16" fill="#8a8a8a"/><circle cx="42" cy="130" r="10" fill="{fluid}"/><circle cx="200" cy="134" r="14" fill="#8a8a8a"/><circle cx="200" cy="134" r="8" fill="{fluid}"/>`,
+      ann:[[30,130,6,96,"上行結腸の壁肥厚"],[212,134,234,150,"下行結腸の壁肥厚"]]}],
+  sx:["粘血便、下痢、腹痛","発熱・頻脈・腹部膨満は重症のサイン"],
+  ct:["直腸から口側へ連続する全周性の壁肥厚","中毒性巨大結腸（横行結腸の 6cm 以上の拡張）","穿孔"],
+  mri:["通常は CT・内視鏡"],
+  tech:["重症例は穿孔に注意し、肺野条件で遊離ガスも確認"],
+  rep:["中毒性巨大結腸、穿孔"],
+  ddx:["感染性腸炎","虚血性大腸炎","偽膜性腸炎"],
+  techQ:QQ("重症の潰瘍性大腸炎の CT で一緒に確認したい所見は？","大腸の著しい拡張と、遊離ガス（穿孔）",["肋骨の骨折","甲状腺の結節","脳室の大きさ"],"中毒性巨大結腸や穿孔は緊急手術の対象です。"),
+  repQ:RR("潰瘍性大腸炎の患者の CT で、横行結腸が 8cm に拡張し、腹腔内に遊離ガスがある。対応は？",V5_NOW,"中毒性巨大結腸と穿孔は緊急手術の対象です。")
+});
+
+C({id:"cdi", name:"偽膜性腸炎（C. difficile 感染症）", reg:"腹部・骨盤", sev:"urg", alias:"CDI クロストリジオイデス 抗菌薬関連下痢 accordion sign",
+  keys:["下痢","発熱","腹痛（腹部全体）","腹部膨満","高齢者"],
+  v:[{tpl:"abd-mid",m:"CTC",wl:W.abd,cap:"大腸の壁が著しく厚く、ひだの間に造影剤（粘膜の造影）がはさまって見えます（accordion sign）。",
+      les:`<circle cx="42" cy="130" r="18" fill="#7a7a7a"/><path d="M28 124 L56 124 M26 130 L58 130 M28 136 L56 136" stroke="#d0d0d0" stroke-width="1.4"/><circle cx="200" cy="134" r="16" fill="#7a7a7a"/><path d="M188 128 L212 128 M186 134 L214 134 M188 140 L212 140" stroke="#d0d0d0" stroke-width="1.4"/>`,
+      ann:[[42,130,6,96,"著しい壁肥厚（accordion sign）"]]}],
+  sx:["抗菌薬使用後・入院中の水様性下痢、発熱、腹痛","高齢者・免疫低下"],
+  ct:["大腸の著しい壁肥厚（全結腸性が多い）、accordion sign","腹水、周囲の脂肪の毛羽立ち","中毒性巨大結腸、穿孔"],
+  mri:["通常は CT"],
+  tech:["接触予防策（手袋・ガウン）と、撮影後の寝台・装置の清拭","アルコールが効きにくい（芽胞）：施設の手順（次亜塩素酸など）で清拭"],
+  rep:["中毒性巨大結腸、穿孔"],
+  ddx:["潰瘍性大腸炎","虚血性大腸炎","サイトメガロウイルス腸炎"],
+  techQ:QQ("C. difficile 感染症の患者を撮影したあとの清拭で正しいのは？","芽胞にはアルコールが効きにくいため、施設の手順（次亜塩素酸など）で清拭する",["アルコールで拭けば十分","清拭は不要","次の患者の検査後にまとめて拭く"],"芽胞は消毒剤に強く、院内感染の原因になります。"),
+  repQ:RR("偽膜性腸炎の患者の CT で、大腸が著しく拡張し、腸管壁内にガスがある。対応は？",V5_NOW,"中毒性巨大結腸や腸管壊死の可能性があります。")
+});
+
+C({id:"pneumatosis", name:"腸管気腫症", reg:"腹部・骨盤", sev:"urg", alias:"腸管嚢胞様気腫症 壁内ガス 門脈ガス",
+  keys:["腹痛（腹部全体）","腹部膨満","下痢","無症状（偶然発見）"],
+  v:[{tpl:"abd-mid",m:"CTL",wl:W.lung,cap:"大腸・小腸の壁の中に、泡状・線状のガスが並んでいます。良性（薬剤・慢性肺疾患）のことも、腸管虚血のこともあります。",
+      les:`${[0,40,80,120,160,200,240,280,320].map(a=>{const r=a*Math.PI/180;return `<circle cx="${(42+15*Math.cos(r)).toFixed(1)}" cy="${(130+15*Math.sin(r)).toFixed(1)}" r="2.2" fill="#000"/>`}).join("")}${[0,60,120,180,240,300].map(a=>{const r=a*Math.PI/180;return `<circle cx="${(84+10*Math.cos(r)).toFixed(1)}" cy="${(120+10*Math.sin(r)).toFixed(1)}" r="1.8" fill="#000"/>`}).join("")}`,
+      ann:[[42,116,6,96,"壁内の泡状ガス"],[84,110,6,60,"小腸にも"]]}],
+  sx:["無症状（偶然発見）から、腹痛・血便・ショック（虚血）まで幅広い","ステロイド・抗癌剤・α-グルコシダーゼ阻害薬、COPD、移植後"],
+  ct:["腸管壁内の泡状・線状のガス（肺野条件で見やすい）","重症を示唆：門脈内ガス、腸管壁の造影不良、腹水、アシドーシス"],
+  mri:["通常は CT"],
+  tech:["肺野条件で壁内ガスを確認","造影で腸管壁の血流を評価（医師判断）"],
+  rep:["門脈内ガス・腸管の造影不良（虚血を疑う）"],
+  ddx:["腸管内の便に混じったガス","腹腔内遊離ガス"],
+  techQ:QQ("腸管壁内のガスを便に混じったガスと区別しやすくする表示は？","肺野条件など広いウィンドウ",["脳条件","狭いウィンドウ","骨条件の 3D"],"広いウィンドウでは脂肪とガスがはっきり分かれ、壁に沿うガスが見やすくなります。"),
+  repQ:RR("腹痛と血圧低下の患者の CT で、腸管壁内ガスに加え門脈内ガスがある。対応は？",V5_NOW,"腸管虚血・壊死の可能性が高く、緊急の対応が必要です。")
+});
+
+C({id:"ipmn", name:"膵管内乳頭粘液性腫瘍（IPMN）", reg:"腹部・骨盤", sev:"rout", alias:"IPMN 膵嚢胞 分枝型 主膵管型 MRCP",
+  keys:["無症状（偶然発見）","腹痛（上腹部）","高齢者"],
+  v:[{tpl:"abd-kidney",m:"T2",label:"MRCP（T2強調）",wl:"MRCP / T2強調像",cap:"膵頭部に小さな嚢胞がぶどうの房のように集まり（分枝型）、主膵管とつながっています。",
+      les:`${dotsF([[108,118],[114,114],[112,124],[104,124],[118,120]],3.6,"#efefef")}<path d="M118 112 Q148 102 178 102" stroke="#e6e6e6" stroke-width="1.6" fill="none"/>`,
+      ann:[[110,120,6,140,"ぶどうの房状の嚢胞"],[150,104,234,70,"主膵管"]]}],
+  sx:["多くは無症状で偶然見つかる","膵炎を起こすことがある。一部は癌化する"],
+  ct:["膵管とつながる嚢胞、主膵管の拡張","癌化を疑う所見：造影される壁在結節、主膵管 10mm 以上、嚢胞の急な増大"],
+  mri:["MRCP で嚢胞と膵管の交通・主膵管径を評価","経過観察の中心"],
+  tech:["MRCP は呼吸同期・息止めを確実に（膵管の描出）","経過観察は同じプロトコルで大きさを比較"],
+  rep:["（通常は待機的）造影される壁在結節の出現"],
+  ddx:["粘液性嚢胞腫瘍","漿液性嚢胞腫瘍","仮性嚢胞"],
+  techQ:QQ("IPMN の経過観察で中心になる検査は？","MRCP を含む MRI",["単純 X 線","頭部 CT","骨シンチグラフィ"],"嚢胞の大きさと膵管との関係を被ばくなく繰り返し評価できます。"),
+  repQ:RR_ROUT("IPMN の経過観察の MRI で、嚢胞の大きさは前回とほぼ同じ。対応は？","変化のない所見です。")
+});
+
+C({id:"aip", name:"自己免疫性膵炎", reg:"腹部・骨盤", sev:"rout", alias:"IgG4関連疾患 ソーセージ様腫大 capsule-like rim",
+  keys:["黄疸","腹痛（上腹部）","体重減少","無症状（偶然発見）"],
+  v:[{tpl:"abd-kidney",m:"CTC",wl:W.abd,cap:"膵臓全体がソーセージのように腫れて分葉構造が消え、周囲を低吸収の帯（capsule-like rim）が取り囲んでいます。",
+      les:`<path d="M100 108 Q130 92 162 90 Q184 88 192 104 Q180 116 158 114 Q132 118 110 130Z" fill="#5c5c5c"/><path d="M103 110 Q130 96 160 93 Q180 91 188 104 Q176 113 158 111 Q132 115 112 127Z" fill="{organ}"/>`,
+      ann:[[150,102,234,70,"ソーセージ様の膵腫大"],[186,108,234,130,"capsule-like rim"]]}],
+  sx:["黄疸（胆管狭窄）、軽い腹痛、体重減少","高齢男性に多い。ステロイドがよく効く","IgG4 関連疾患：涙腺・唾液腺の腫れ、後腹膜線維症"],
+  ct:["膵のびまん性腫大（ソーセージ様）、capsule-like rim","後期相で遅れて造影","胆管壁の肥厚・狭窄"],
+  mri:["DWI 高信号、MRCP で主膵管の狭細化"],
+  tech:["膵実質相と後期相（遅延相）で造影パターンを評価","膵癌との区別が重要（治療が全く違う）"],
+  rep:["（通常は待機的）閉塞性黄疸・胆管炎"],
+  ddx:["膵癌（限局性の場合）","急性膵炎","悪性リンパ腫"],
+  techQ:QQ("自己免疫性膵炎を評価するときに役立つ造影の撮り方は？","膵実質相に加えて後期相（遅延相）まで撮る",["動脈相だけ撮る","単純 CT だけ撮る","造影直後に終える"],"自己免疫性膵炎は遅れてゆっくり造影されるのが特徴です。"),
+  repQ:RR_ROUT("黄疸の精査の CT で、膵臓がびまん性に腫れて capsule-like rim がある。発熱はなく状態は安定。対応は？","状態が安定していれば待機的な所見です。")
+});
+
+C({id:"psoas-hematoma", name:"腸腰筋血腫", reg:"腹部・骨盤", sev:"crit", alias:"後腹膜出血 抗凝固療法 透析 ヘマトクリット",
+  keys:["腰痛","側腹部痛","股関節痛","ショック・血圧低下","抗凝固薬の内服","腎不全・透析"],
+  v:[{tpl:"abd-kidney",m:"CT",wl:W.abd,cap:"右腸腰筋が大きく腫れ、内部は高吸収で、下側に液面（ヘマトクリット効果）。",
+      les:`<ellipse cx="98" cy="174" rx="19" ry="15" fill="#8e8e8e"/><path d="M80 178 L116 178 Q112 188 98 189 Q84 188 80 178Z" fill="#b4b4b4"/>`,
+      ann:[[98,170,6,206,"腫れた腸腰筋（血腫）"],[98,184,6,226,"液面（ヘマトクリット効果）"]]}],
+  sx:["腰痛・側腹部痛、股関節を伸ばすと痛い、太ももの前のしびれ（大腿神経）","貧血・ショック","抗凝固療法中、透析患者、高齢者"],
+  ct:["腸腰筋の腫大、高吸収の血腫、ヘマトクリット効果","造影で動脈からの漏出（活動性出血）"],
+  mri:["急性期は CT"],
+  tech:["単純 CT で血腫の高吸収を確認し、造影は動脈相で漏出を評価（医師判断）","透析患者の造影剤使用は医師と確認"],
+  rep:["造影剤の血管外漏出、大きな血腫と血圧低下"],
+  ddx:["腸腰筋膿瘍（発熱、辺縁造影）","腫瘍"],
+  techQ:QQ("抗凝固療法中の腸腰筋血腫で、活動性出血を評価するのに有用なのは？","動脈相の造影 CT（造影剤の漏出を見る）",["単純 CT だけ","骨条件だけ","MRI の T1 だけ"],"漏出があれば塞栓術の適応になることがあります。"),
+  repQ:RR("抗凝固薬内服中の透析患者が腰痛と血圧低下。CT で腸腰筋に大きな血腫と造影剤の漏出がある。対応は？","活動性出血として直ちに医師へ伝える","塞栓術などの止血と、抗凝固薬の調整が必要です。")
+});
+
+C({id:"dermoid", name:"成熟嚢胞性奇形腫（皮様嚢腫）", reg:"腹部・骨盤", sev:"rout", alias:"皮様嚢腫 卵巣腫瘍 脂肪 歯 茎捻転",
+  keys:["無症状（偶然発見）","腹痛（下腹部）","妊娠の可能性"],
+  v:[{tpl:"pelvis",m:"CT",wl:W.abd,cap:"右付属器の腫瘤の中に、脂肪（黒）と石灰化（歯・骨）、脂肪と液体の境界（液面）。",
+      les:`<circle cx="94" cy="128" r="15" fill="#2e2e2e" stroke="#7a7a7a" stroke-width="1.6"/><path d="M80 134 L108 134 A15 15 0 0 1 80 134Z" fill="{fluid}"/><circle cx="98" cy="122" r="3" fill="#f0f0f0"/>`,
+      ann:[[90,124,6,100,"脂肪"],[98,122,6,80,"石灰化（歯）"],[94,138,6,170,"脂肪と液体の液面"]]}],
+  sx:["多くは無症状で偶然見つかる（若年〜中年女性）","茎捻転・破裂で急な下腹部痛"],
+  ct:["腫瘤内の脂肪（CT 値がマイナス）と石灰化が診断の決め手","脂肪と液体の液面"],
+  mri:["脂肪抑制で信号が低下する脂肪の確認"],
+  tech:["妊娠の可能性を確認","脂肪の CT 値を測る"],
+  rep:["茎捻転・破裂を疑う所見"],
+  ddx:["子宮内膜症性嚢胞","出血性嚢胞","卵巣癌"],
+  techQ:QQ("卵巣腫瘤が成熟嚢胞性奇形腫かどうかを CT で判断する手がかりは？","腫瘤内の脂肪の CT 値（マイナス）を測る",["腫瘤の位置だけ","骨盤の骨の形","膀胱の大きさ"],"脂肪を含むことが成熟嚢胞性奇形腫の特徴です。"),
+  repQ:RR_ROUT("健診の CT で、右卵巣に脂肪と石灰化を含む 5cm の腫瘤がある。腹痛はない。対応は？","待機的な所見です。")
+});
+
+C({id:"endometrioma", name:"子宮内膜症性嚢胞（チョコレート嚢胞）", reg:"腹部・骨盤", sev:"rout", alias:"チョコレート嚢胞 子宮内膜症 T1高信号 T2 shading",
+  keys:["腹痛（下腹部）","不正性器出血・月経異常","無症状（偶然発見）"],
+  v:[{tpl:"pelvis",m:"T1FS",wl:"脂肪抑制T1強調像",cap:"右卵巣の嚢胞が脂肪抑制 T1 で強い高信号（古い血液）。脂肪抑制でも明るいことで脂肪（奇形腫）と区別できます。",
+      les:`<circle cx="96" cy="128" r="13" fill="#e6e6e6"/>`, ann:[[96,128,6,100,"T1 高信号の嚢胞"]]},
+     {tpl:"pelvis",m:"T2",wl:"T2強調像",cap:"T2 では嚢胞の下側が暗くなる（shading：濃縮した血液）。",
+      les:`<circle cx="96" cy="128" r="13" fill="#bdbdbd"/><path d="M83 130 L109 130 A13 13 0 0 1 83 130Z" fill="#4a4a4a"/>`, ann:[[96,136,6,170,"T2 shading"]]}],
+  sx:["月経痛、慢性の骨盤痛、不妊","破裂・感染で急な腹痛","まれに癌化（40 代以降、急な増大）"],
+  ct:["やや高吸収の嚢胞（特徴的ではない）"],
+  mri:["T1（脂肪抑制）で高信号、T2 で低信号化（shading）","壁在結節の造影は癌化を疑う"],
+  tech:["T1 と脂肪抑制 T1 の両方を撮って、脂肪（奇形腫）と血液を区別"],
+  rep:["（通常は待機的）造影される壁在結節"],
+  ddx:["成熟嚢胞性奇形腫（脂肪抑制で信号低下）","出血性黄体嚢胞","卵巣癌"],
+  techQ:QQ("T1 で高信号の卵巣嚢胞が、脂肪か血液かを区別するために必要な撮像は？","脂肪抑制 T1 強調像",["DWI だけ","T2* だけ","MRA"],"脂肪は脂肪抑制で暗くなり、血液は明るいままです。"),
+  repQ:RR_ROUT("月経痛の精査の MRI で、右卵巣に 4cm のチョコレート嚢胞がある。壁在結節はない。対応は？","待機的な所見です。")
+});
+
+C({id:"endometrial-ca", name:"子宮体癌", reg:"腹部・骨盤", sev:"rout", alias:"子宮体癌 内膜癌 junctional zone 筋層浸潤",
+  keys:["不正性器出血・月経異常","腹痛（下腹部）","高齢者"],
+  v:[{tpl:"pelvis",m:"T2",wl:"T2強調像（子宮に合わせた断面）",cap:"子宮内腔に中間の信号の腫瘍があり、内側の黒い帯（junctional zone）の一部が途切れています（筋層浸潤）。",
+      les:`<ellipse cx="120" cy="136" rx="18" ry="11" fill="#3a3a3a"/><ellipse cx="120" cy="136" rx="10" ry="6" fill="#8a8a8a"/><path d="M128 132 Q134 136 130 142" stroke="#8a8a8a" stroke-width="3" fill="none"/>`,
+      ann:[[116,136,6,150,"内膜の腫瘍"],[132,138,234,128,"途切れた junctional zone"]]}],
+  sx:["閉経後の不正性器出血","肥満、糖尿病、未出産、エストロゲン"],
+  ct:["遠隔転移・リンパ節の評価"],
+  mri:["T2・DWI・ダイナミック造影で筋層浸潤の深さ、頸部間質浸潤","junctional zone の途絶"],
+  tech:["子宮の長軸に合わせた矢状断と、子宮体部に垂直な斜位横断","鎮痙剤（医師の指示、禁忌の確認）で腸管の動きを抑える"],
+  rep:["（通常は待機的）"],
+  ddx:["内膜ポリープ","内膜増殖症","子宮腺筋症"],
+  techQ:QQ("子宮体癌の筋層浸潤を評価するための断面の設定は？","子宮の長軸に合わせた矢状断と、子宮体部に垂直な斜位横断",["体軸に垂直な横断だけ","冠状断だけ","厚いスライスで1方向だけ"],"子宮は傾いているため、子宮の向きに合わせないと浸潤の深さを誤ります。"),
+  repQ:RR_ROUT("不正出血の精査の MRI で子宮内膜に腫瘍があり、筋層の浅い部分に浸潤している。対応は？","重要な所見ですが待機的に扱います。")
+});
+
+C({id:"ovarian-ca", name:"卵巣癌", reg:"腹部・骨盤", sev:"rout", alias:"卵巣癌 嚢胞性充実性腫瘤 腹水 腹膜播種",
+  keys:["腹部膨満","腹痛（下腹部）","体重減少","無症状（偶然発見）"],
+  v:[{tpl:"pelvis",m:"CTC",wl:W.abd,cap:"左付属器に、隔壁と造影される充実部分を持つ嚢胞性腫瘤。腹水を伴っています。",
+      les:`<ellipse cx="148" cy="124" rx="24" ry="20" fill="{fluid}" stroke="#a8a8a8" stroke-width="1.6"/><path d="M136 108 L140 140 M150 106 L160 140" stroke="#a8a8a8" stroke-width="1.6"/><path d="M152 118 Q166 114 166 128 Q158 136 150 128Z" fill="#a8a8a8"/><path d="M40 96 Q60 84 80 92" stroke="{fluid}" stroke-width="7" fill="none"/>`,
+      ann:[[160,124,234,110,"造影される充実部分"],[140,124,234,156,"隔壁"],[60,90,6,60,"腹水"]]}],
+  sx:["お腹のはり（腹水）、下腹部痛、食欲低下","早期は症状が出にくい"],
+  ct:["嚢胞と充実部分が混在する腫瘤、厚い隔壁","腹水、腹膜播種、リンパ節転移"],
+  mri:["充実部分の造影・DWI 高信号で良悪性を評価"],
+  tech:["病期診断は胸部〜骨盤の造影 CT","腹膜播種は門脈相で評価"],
+  rep:["（通常は待機的）腸閉塞、大量胸水"],
+  ddx:["子宮内膜症性嚢胞","卵管卵巣膿瘍","転移性卵巣腫瘍（Krukenberg 腫瘍）"],
+  techQ:QQ("卵巣癌の病期診断の造影 CT で大切な撮像範囲は？","胸部から骨盤まで",["骨盤だけ","頭部だけ","上腹部だけ"],"腹膜播種、胸水、遠隔転移を一度に評価します。"),
+  repQ:RR_ROUT("腹部膨満の精査の CT で、充実部分を持つ卵巣腫瘍と腹水がある。状態は安定。対応は？","重要な所見ですが待機的に扱います。")
+});
+
+C({id:"toa", name:"卵管卵巣膿瘍", reg:"腹部・骨盤", sev:"urg", alias:"骨盤内炎症性疾患 PID 付属器膿瘍",
+  keys:["腹痛（下腹部）","発熱","不正性器出血・月経異常"],
+  v:[{tpl:"pelvis",m:"CTC",wl:W.abd,cap:"左付属器に、厚い壁が造影される多房性の液体貯留。周囲の脂肪が毛羽立っています。",
+      les:`<ellipse cx="146" cy="128" rx="26" ry="22" fill="#4e4e4e"/><ellipse cx="140" cy="126" rx="10" ry="9" fill="{fluid}" stroke="#c4c4c4" stroke-width="2.4"/><ellipse cx="156" cy="132" rx="8" ry="8" fill="{fluid}" stroke="#c4c4c4" stroke-width="2.4"/>`,
+      ann:[[148,128,234,110,"壁が造影される多房性の膿瘍"],[166,146,234,160,"周囲の脂肪の毛羽立ち"]]}],
+  sx:["下腹部痛、発熱、帯下の増加","性感染症（クラミジア・淋菌）、子宮内避妊具"],
+  ct:["厚い壁が造影される多房性の付属器腫瘤","周囲の炎症、腹水","肝周囲炎（Fitz-Hugh-Curtis 症候群：肝表面の早期濃染）"],
+  mri:["DWI で膿の高信号"],
+  tech:["妊娠の可能性を確認","動脈相を含めると肝周囲炎（肝表面の濃染）が分かる"],
+  rep:["膿瘍の破裂（腹膜炎）"],
+  ddx:["卵巣癌","虫垂炎の膿瘍","異所性妊娠"],
+  techQ:QQ("骨盤内炎症性疾患で肝周囲炎（Fitz-Hugh-Curtis 症候群）を評価しやすい時相は？","動脈相（肝表面の早期濃染を見る）",["単純 CT","遅延相だけ","骨条件"],"肝被膜の炎症は動脈相で肝表面が帯状に濃染します。"),
+  repQ:RR("卵管卵巣膿瘍の患者の CT で、膿瘍の壁が途切れ、腹腔内に液体とガスが広がっている。対応は？","膿瘍の破裂として直ちに医師へ伝える","汎発性腹膜炎となり、緊急手術が必要になることがあります。")
+});
+
+C({id:"mesenteric-panniculitis", name:"腸間膜脂肪織炎", reg:"腹部・骨盤", sev:"rout", alias:"misty mesentery 腸間膜脂肪織炎 fat halo sign",
+  keys:["腹痛（腹部全体）","無症状（偶然発見）","発熱"],
+  v:[{tpl:"abd-mid",m:"CTC",wl:W.abd,cap:"腸間膜の脂肪の濃度が上がり（misty mesentery）、血管の周囲だけ脂肪が保たれています（fat halo sign）。周囲を薄い膜が囲んでいます。",
+      les:`<ellipse cx="122" cy="126" rx="32" ry="20" fill="#4c4c4c" stroke="#7a7a7a" stroke-width="1.2"/>${[[114,124],[126,120],[132,132],[118,134]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" fill="{fat}"/><circle cx="${x}" cy="${y}" r="1.8" fill="{vessel}"/>`).join("")}`,
+      ann:[[122,126,234,116,"濃度の上がった腸間膜"],[132,132,234,150,"fat halo sign"]]}],
+  sx:["多くは無症状で偶然見つかる","腹痛・発熱のことも"],
+  ct:["腸間膜根部の脂肪の濃度上昇（misty mesentery）","fat halo sign、pseudocapsule","小さなリンパ節"],
+  mri:["必要に応じて"],
+  tech:["経過観察は同じ条件で"],
+  rep:["（通常は待機的）"],
+  ddx:["悪性リンパ腫（大きなリンパ節）","腸間膜の浮腫（心不全・低アルブミン）","腹膜播種"],
+  techQ:QQ("腸間膜脂肪織炎で見られる fat halo sign とは？","腸間膜の血管の周囲だけ脂肪の濃度が保たれる所見",["肝臓の周りの空気","腎臓の周りの出血","肺の周りの液体"],"悪性リンパ腫などとの区別の手がかりになります。"),
+  repQ:RR_ROUT("腹部 CT で偶然、腸間膜の脂肪の濃度上昇と fat halo sign がある。患者は無症状。対応は？","待機的な所見です。")
+});
+
+C({id:"ptp", name:"PTP 包装シートの誤飲", reg:"腹部・骨盤", sev:"urg", alias:"PTP 薬のシート 誤飲 消化管穿孔 高齢者",
+  keys:["腹痛（腹部全体）","嚥下困難・流涎","胸痛","高齢者"],
+  v:[{tpl:"abd-mid",m:"CT",wl:W.abd,cap:"小腸内に、薄い高吸収の縁で囲まれた小さな空気の袋（PTP シートの錠剤部分）。",
+      les:`<path d="M88 70 L104 68 L106 80 L90 82Z" fill="#000" stroke="#d6d6d6" stroke-width="1.6"/><circle cx="97" cy="75" r="3" fill="#5a5a5a"/>`,
+      ann:[[97,75,6,40,"PTP シート（縁が高吸収）"]]}],
+  sx:["高齢者が薬を包装ごと飲み込む","のどや胸の違和感・痛み、腹痛（穿孔で腹膜炎）","本人が飲み込んだことに気づかないことも"],
+  ct:["四角い高吸収の縁と内部の空気（錠剤の形）","食道・腸管に引っかかる部位、周囲の炎症・遊離ガス（穿孔）"],
+  mri:["通常行わない"],
+  tech:["単純 X 線では写りにくい：CT の薄いスライスで食道〜大腸まで探す","肺野条件など広いウィンドウも併用"],
+  rep:["穿孔（遊離ガス・周囲の液体）","食道の異物"],
+  ddx:["腸管内の便・ガス","錠剤（シートなし）"],
+  techQ:QQ("PTP シートの誤飲が疑われるときの検査について正しいのは？","単純 X 線では写りにくく、CT の薄いスライスで食道から大腸まで探す",["単純 X 線で必ず写る","MRI が第一選択","頭部 CT を撮る"],"PTP シートは X 線を通しやすく、X 線写真では見つけにくい異物です。"),
+  repQ:RR("PTP 誤飲の高齢者の CT で、シートのある小腸の周りに液体と遊離ガスがある。対応は？","消化管穿孔として直ちに医師へ伝える","手術が必要になることがあります。")
+});
+
+C({id:"gallstone-ileus", name:"胆石イレウス", reg:"腹部・骨盤", sev:"crit", alias:"Rigler triad 胆嚢十二指腸瘻 気腫性胆道",
+  keys:["嘔吐・嘔気","腹部膨満","腹痛（腹部全体）","高齢者"],
+  v:[{tpl:"abd-upper",m:"CT",wl:W.abd,cap:"肝内の胆管に空気（胆道気腫）。胆嚢と十二指腸の間に瘻孔ができ、空気が胆道に入っています。",
+      les:`<path d="M100 132 Q84 122 70 110 M92 128 Q80 132 64 130 M96 124 Q90 108 86 96" stroke="#000" stroke-width="2.6" fill="none"/>`,
+      ann:[[76,116,6,96,"胆道気腫"]]},
+     {tpl:"abd-mid",m:"CT",wl:W.abd,cap:"拡張した小腸の先（回腸）に、縁が石灰化した胆石が詰まっています（Rigler の3徴：胆道気腫・腸閉塞・異所性胆石）。",
+      les:`${[[64,92,17],[100,74,16],[156,76,17]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#545454" stroke="#bcbcbc" stroke-width="2.2"/>`).join("")}<circle cx="84" cy="122" r="7" fill="#6a6a6a" stroke="#e6e6e6" stroke-width="2.4"/>`,
+      ann:[[84,122,6,170,"異所性の胆石"],[64,92,6,40,"拡張した小腸"]]}],
+  sx:["高齢女性の繰り返す嘔吐・腹部膨満（腸閉塞）","胆石の既往"],
+  ct:["Rigler の3徴：胆道気腫、小腸閉塞、異所性胆石","胆嚢と十二指腸の瘻孔"],
+  mri:["通常は CT"],
+  tech:["肺野条件など広いウィンドウで胆道気腫を確認","胆石は CT で写らないこともある（縁の石灰化に注目）"],
+  rep:["腸閉塞と異所性胆石（手術の対象）"],
+  ddx:["癒着性腸閉塞","内視鏡処置後の胆道気腫（ERCP・乳頭切開後）"],
+  techQ:QQ("胆道気腫を見つけたとき、区別のために確認したいことは？","内視鏡的な胆道処置（乳頭切開・ステント）の既往",["視力","身長","眼鏡の有無"],"胆道処置の後は、病的でない胆道気腫がよく見られます。"),
+  repQ:RR("腸閉塞の高齢者の CT で、胆道気腫と、回腸に詰まった胆石がある。対応は？","胆石イレウスとして直ちに医師へ伝える","手術で胆石を取り除く必要があります。")
+});
+
+C({id:"pancreas-injury", name:"膵損傷", reg:"腹部・骨盤", sev:"crit", alias:"膵外傷 主膵管損傷 ハンドル外傷",
+  keys:["腹部外傷","腹痛（上腹部）","背部痛","高エネルギー外傷"],
+  v:[{tpl:"abd-kidney",m:"CTC",wl:W.abd,cap:"膵体部を横切る線状の低吸収（裂傷）と、膵周囲の液体。",
+      les:`<path d="M146 92 L152 110" stroke="#555" stroke-width="3.4"/><path d="M130 96 Q160 84 188 94" stroke="{fluid}" stroke-width="4" fill="none"/>`,
+      ann:[[149,101,234,70,"膵の裂傷"],[176,90,234,40,"膵周囲の液体"]]}],
+  sx:["ハンドル・自転車のハンドルによる上腹部の打撲（小児にも多い）","受傷直後は症状が軽く、時間がたってから悪化することがある"],
+  ct:["膵の裂傷（線状の低吸収）、膵周囲の液体・血腫","主膵管損傷（治療方針に直結）","受傷直後は所見がはっきりしないことがあり、再検査が必要なことも"],
+  mri:["MRCP で主膵管の損傷を評価"],
+  tech:["膵実質相（後期動脈相）〜門脈相で評価","時間をおいた再検査の可能性を考え、同じ条件で撮る"],
+  rep:["膵の裂傷・断裂、主膵管損傷の疑い"],
+  ddx:["膵の分葉構造（正常の切れ込み）","急性膵炎"],
+  techQ:QQ("膵損傷について技師が知っておきたいことは？","受傷直後は所見がはっきりせず、時間をおいた再検査で分かることがある",["受傷直後の CT で必ず分かる","膵損傷は CT では見えない","MRI は使わない"],"同じ条件で比較できるように撮ることが、再検査での評価に役立ちます。"),
+  repQ:RR("自転車のハンドルで腹部を打った小児の CT で、膵体部を横切る裂傷がある。対応は？",V5_NOW,"主膵管損傷は手術や内視鏡治療が必要になります。")
+});
+
+C({id:"bowel-injury", name:"腸管・腸間膜損傷", reg:"腹部・骨盤", sev:"crit", alias:"シートベルト外傷 腸管損傷 腸間膜血腫",
+  keys:["腹部外傷","腹痛（腹部全体）","高エネルギー外傷","ショック・血圧低下"],
+  v:[{tpl:"abd-mid",m:"CTC",wl:W.abd,cap:"腸間膜の血腫と造影剤の漏出、腸管壁の肥厚、腸管の間の液体（実質臓器の損傷はない）。",
+      les:`<ellipse cx="130" cy="118" rx="20" ry="13" fill="#7a7a7a"/><circle cx="128" cy="116" r="2.6" fill="#efefef"/><circle cx="84" cy="120" r="11" fill="#8a8a8a"/><circle cx="84" cy="120" r="5" fill="{fluid}"/><path d="M100 100 Q112 96 120 104" stroke="{fluid}" stroke-width="4" fill="none"/>`,
+      ann:[[128,116,234,116,"腸間膜血腫と造影剤漏出"],[84,120,6,170,"腸管壁の肥厚"],[110,100,6,40,"腸管の間の液体"]]}],
+  sx:["シートベルト痕（腹壁の皮下出血）を伴う腹部外傷","腹痛、時間とともに腹膜炎の症状"],
+  ct:["腸間膜の血腫・造影剤漏出、腸管壁の肥厚・造影不良","実質臓器損傷がないのに腹腔内に液体","遊離ガス（腸管穿孔）は見えないことも多い"],
+  mri:["急性期は CT"],
+  tech:["肺野条件で少量の遊離ガスを確認","シートベルト痕があれば腰椎（Chance 骨折）も評価"],
+  rep:["造影剤漏出、遊離ガス、実質臓器損傷のない腹腔内液体"],
+  ddx:["輸液による腸管壁の浮腫（ショック腸管）"],
+  techQ:QQ("シートベルト外傷の CT で、腸管損傷と一緒に確認したい骨の損傷は？","腰椎の Chance 骨折（屈曲伸延損傷）",["頭頂骨の骨折","手関節の骨折","肋軟骨の石灰化"],"シートベルトで体が前に折れ曲がると、腸管損傷と腰椎の骨折が同時に起こりやすくなります。"),
+  repQ:RR("交通外傷の CT で、実質臓器の損傷はないのに腸管の間に液体があり、腸間膜に造影剤の漏出がある。対応は？","腸管・腸間膜損傷として直ちに医師へ伝える","見逃されやすい損傷で、手術の判断が必要です。")
+});
+
+C({id:"smv-thrombosis", name:"上腸間膜静脈血栓症", reg:"腹部・骨盤", sev:"crit", alias:"腸間膜静脈血栓 腸管虚血 凝固異常",
+  keys:["腹痛（腹部全体）","嘔吐・嘔気","血便・下血","腹部膨満"],
+  v:[{tpl:"abd-kidney",m:"CTC",label:"造影CT 門脈相",wl:W.abd,cap:"上腸間膜動脈は造影されていますが、上腸間膜静脈の中に造影されない血栓があり、周囲の静脈が太くなっています。",
+      les:`<circle cx="118" cy="124" r="6" fill="#6a6a6a" stroke="#d6d6d6" stroke-width="1.4"/>`, ann:[[118,124,6,120,"上腸間膜静脈の血栓"],[130,124,234,40,"上腸間膜動脈（造影される）"]]}],
+  sx:["数日続く腹痛（はじめは症状のわりに所見が乏しい）、嘔吐、血便","凝固異常、手術後、腹部の炎症、肝硬変、経口避妊薬"],
+  ct:["門脈相で上腸間膜静脈の造影欠損","腸管壁の肥厚・浮腫、腸間膜の濃度上昇、腹水","腸管壁の造影不良・壁内ガスは壊死"],
+  mri:["急性期は CT"],
+  tech:["門脈相（静脈が十分に造影される時相）を必ず撮る","動脈相だけでは静脈の血栓は分からない"],
+  rep:["上腸間膜静脈の血栓、腸管の造影不良・壁内ガス"],
+  ddx:["上腸間膜動脈閉塞症","混合アーチファクト","腸炎"],
+  techQ:QQ("上腸間膜静脈血栓症の診断に必要な時相は？","門脈相",["早期動脈相だけ","単純 CT だけ","骨条件"],"静脈の血栓は、静脈が十分に造影される門脈相で欠損として見えます。"),
+  repQ:RR("腹痛の患者の造影 CT で、上腸間膜静脈に血栓があり、小腸の壁が厚く腹水がある。対応は？","腸管虚血の危険がある静脈血栓として直ちに医師へ伝える","抗凝固療法や手術の判断が必要です。")
+});
+
+</script>
 <script>/* data-quiz.js */
 /* 撮像ポイント問題（techQ）と緊急所見トレーニング（repQ）
    T(id, 問題, 正解, [誤答3つ], 解説) / R(...) 。既に設定されている症例は上書きしない。
@@ -2493,7 +4314,7 @@ R("fournier","会陰部の腫れと発熱のある糖尿病患者。CT で皮下
 /* ===== 準備 ===== */
 CASES.sort((a,b) => REGIONS.indexOf(a.reg) - REGIONS.indexOf(b.reg));
 const BY_ID = Object.fromEntries(CASES.map(c => [c.id, c]));
-const TPL_MOD = {"head-vent":"CT","head-base":"CT","head-post":"CT","face-orbit":"CT","face-max":"CT","neck":"CTC","spine-l":"T2","spine-c":"T2","chest":"CTC","chest-heart":"CTC","chest-lung":"CTL","abd-upper":"CTC","abd-kidney":"CTC","abd-mid":"CTC","abd-low":"CTC","pelvis":"CTC","hip-cor":"CT","knee-sag":"PDFS","shoulder-cor":"T2"};
+const TPL_MOD = {"head-vent":"CT","head-base":"CT","head-post":"CT","face-orbit":"CT","face-max":"CT","neck":"CTC","spine-l":"T2","spine-c":"T2","chest":"CTC","chest-heart":"CTC","chest-lung":"CTL","abd-upper":"CTC","abd-kidney":"CTC","abd-mid":"CTC","abd-low":"CTC","pelvis":"CTC","hip-cor":"CT","knee-sag":"PDFS","shoulder-cor":"T2","head-sag":"T1","neck-low":"CTC","pelvis-m":"T2","wrist-cor":"CTB","ankle-sag":"T1"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
@@ -2681,7 +4502,7 @@ function buildPool(mode){
       exp:`${c.name}の典型像です。画像では「${c.ct[0]}」などを確認します。`});
   });
   if (qTypes.has("anat")){
-    const regTpl = {"頭部":["head-vent","head-base","head-post"],"頭頸部":["face-orbit","face-max","neck"],"脊椎":["spine-l","spine-c"],"胸部":["chest","chest-heart","chest-lung"],"腹部・骨盤":["abd-upper","abd-kidney","abd-mid","abd-low","pelvis"],"骨・関節":["hip-cor","knee-sag","shoulder-cor"]};
+    const regTpl = {"頭部":["head-vent","head-base","head-post","head-sag"],"頭頸部":["face-orbit","face-max","neck","neck-low"],"脊椎":["spine-l","spine-c"],"胸部":["chest","chest-heart","chest-lung"],"腹部・骨盤":["abd-upper","abd-kidney","abd-mid","abd-low","pelvis","pelvis-m"],"骨・関節":["hip-cor","knee-sag","shoulder-cor","wrist-cor","ankle-sag"]};
     const tpls = qRegion==="すべて" ? Object.keys(TPL_MOD) : regTpl[qRegion];
     tpls.forEach(t => { const an = anatOf(t); shuffle(an.map((_,i)=>i)).slice(0,3).forEach(i => {
       const name = an[i][4], others = shuffle(an.filter((_,j)=>j!==i).map(x=>x[4])).slice(0,3), opts = shuffle([name,...others]);
@@ -2752,7 +4573,6 @@ function renderResult(mode){
 renderFilters(); renderModFilter(); renderList(); renderDetail(); renderSymptom(); renderSetup(); renderRSetup();
 </script>
 <script>
-/* オフライン対応（HTTPS で公開したときだけ有効） */
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }

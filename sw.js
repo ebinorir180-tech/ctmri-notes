@@ -1,6 +1,6 @@
 /* CT・MRI 救急症例ノート：オフライン用 Service Worker
    アプリを更新したら VERSION を変えると、利用者の端末のキャッシュが新しくなります。 */
-const VERSION = "ctmri-v0.4.2";
+const VERSION = "ctmri-v0.5.0";
 const CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
 

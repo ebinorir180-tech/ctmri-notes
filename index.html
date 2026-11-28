@@ -60,6 +60,23 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-
 .brand p.scope{font-size:.74rem;max-width:62ch;margin-top:2px}
 .subtle-note{font-size:.76rem;margin:8px 0 0;padding:7px 10px;border-radius:6px;border:1px solid var(--line);color:var(--muted);line-height:1.6}
 .subtle-note.strong{border-color:var(--urg);color:var(--ink);background:color-mix(in srgb,var(--urg) 10%,var(--panel))}
+.preset{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.preset .chip{font-size:.8rem}
+.preset .chip.star[aria-pressed="true"]{background:var(--find);border-color:var(--find);color:#1a1208}
+.preset .prog{width:100%;font-size:.74rem;color:var(--muted)}
+.caseitem .st{margin-right:6px;font-size:.72rem;font-weight:700}
+.caseitem .st.ok{color:var(--ok)} .caseitem .st.rev{color:var(--find)} .caseitem .st.s30{color:var(--muted);font-weight:500}
+.statusbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.statusbar .chip.ok[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#06140c}
+.statusbar .chip.rev[aria-pressed="true"]{background:var(--find);border-color:var(--find);color:#1a1208}
+.statusbar .s30tag{font-size:.75rem;color:var(--find);font-weight:700}
+.ddxlink{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer;text-align:left}
+.sublist{margin-top:10px}
+.sublist h4{font-size:.82rem;margin:0 0 4px;color:var(--muted)}
+.casenav{display:flex;justify-content:space-between;gap:8px;margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.casenav .btn{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sections{display:flex;flex-direction:column}
+@media (max-width:860px){ .sections section.tech{order:-2} .sections section.alert{order:-1} }
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font-size:inherit}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .modal-bg[hidden]{display:none}
@@ -196,7 +213,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 <header class="top">
   <div class="brand">
     <h1>CT・MRI 救急症例ノート</h1>
-    <p>新人診療放射線技師のための症例学習（v0.7・231症例・アーチファクト30項目）</p>
+    <p>新人診療放射線技師のための症例学習（v0.8・239症例・アーチファクト30項目）</p>
     <p class="scope">救急疾患に加え、救急撮影で偶然見つかる重要所見（偶発腫）や鑑別疾患も収録しています。緊急度（超緊急・緊急・待機的）を見分ける練習にも使ってください。</p>
   </div>
   <div class="topright">
@@ -217,6 +234,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
     <div class="atlas">
       <aside>
         <input class="search" id="q" type="search" placeholder="疾患名・略語・撮像法で検索（例：SAH、解離、DWI）" aria-label="症例を検索">
+        <div class="preset" id="preset" aria-label="学習の絞り込み"></div>
         <div class="filters" id="filters"></div>
         <div class="modfilter" id="modfilter" aria-label="モダリティで絞り込み"></div>
         <div class="count" id="count"></div>
@@ -261,11 +279,12 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 <div class="modal-bg" id="terms" hidden role="dialog" aria-modal="true" aria-labelledby="termsTitle">
   <div class="modal">
     <h2 id="termsTitle">利用上の注意</h2>
-    <p>学習を始める前に、次の4点を確認してください。すべてにチェックすると始められます。</p>
+    <p>学習を始める前に、次の5点を確認してください。すべてにチェックすると始められます。</p>
     <label><input type="checkbox" class="tchk"><span><b>学習専用・非医療機器</b>診断や治療方針の決定、読影補助には使用しません。</span></label>
     <label><input type="checkbox" class="tchk"><span><b>施設プロトコルと医師指示の最優先</b>本アプリの記載だけを根拠に、撮像条件や造影プロトコルを独断で変更しません。</span></label>
     <label><input type="checkbox" class="tchk"><span><b>緊急所見への即時対応</b>現場で緊急所見を疑ったときは、本アプリでの確認に時間を使わず、直ちに施設の報告ルールに従います。</span></label>
     <label><input type="checkbox" class="tchk"><span><b>MRI・造影・被ばくの安全管理</b>体内金属の確認や造影剤の禁忌確認は、必ず所属施設の最新のチェックリストに従います。</span></label>
+    <label><input type="checkbox" class="tchk"><span><b>個人情報を入力しない</b>検索欄などに、患者の氏名・ID・生年月日など個人を特定できる情報を入力しません。</span></label>
     <div class="actions"><button class="btn" id="termsOk" disabled>確認して学習を始める</button></div>
   </div>
 </div>
@@ -4716,6 +4735,270 @@ for (const [id,ed] of Object.entries(ART_EDIT)){ const c = CASES.find(x=>x.id===
 
 </script>
 <script>
+/* v0.8：レビュー（熟練技師・放射線科専門医の視点）の反映
+   ・救急・当直で押さえたい症例の追加
+   ・アーチファクト対策の「トレードオフ（副作用）」と「再撮影・やり直しの目安」
+   ・表現の厳密化（貧血時の血腫、高 keV、バンド幅と SNR など）
+   ・★まず覚える30選、鑑別からのリンク用の対応表 */
+
+/* ===== 陰嚢のテンプレート（精巣捻転用） ===== */
+TPL["scrotum"] = { name:"陰嚢 横断（精巣レベル）", draw:(p,o={}) => {
+  const tes = p.m==="T2" ? "#c4c4c4" : (p.ct ? p.organ : p.organ);
+  return {
+  under:`
+    <rect width="240" height="240" fill="#000"/>
+    ${E(22,118,30,70,p.soft)}${E(218,118,30,70,p.soft)}
+    ${E(22,118,22,60,p.fat)}${E(218,118,22,60,p.fat)}
+    ${E(22,118,9,12,p.marrow,`stroke="${p.bone}" stroke-width="2.4"`)}${E(218,118,9,12,p.marrow,`stroke="${p.bone}" stroke-width="2.4"`)}
+    ${E(120,134,78,72,p.soft)}${E(120,134,74,68,p.fat)}
+    ${St("M120 70 L120 200",p.soft,2.2)}
+    ${E(84,140,26,32,tes,`stroke="${p.lig}" stroke-width="2"`)}${E(156,140,26,32,tes,`stroke="${p.lig}" stroke-width="2"`)}
+    ${E(66,112,9,11,p.organ)}${E(174,112,9,11,p.organ)}
+    ${E(120,48,14,12,p.soft)}${Ci(114,46,4,p.vessel)}${Ci(126,46,4,p.vessel)}
+    ${Ci(92,86,4,p.vessel)}${Ci(148,86,4,p.vessel)}`,
+  over:"",
+  anat:[[84,140,6,170,"精巣（右）"],[66,112,6,96,"精巣上体"],[92,86,6,56,"精索"],[22,118,6,206,"大腿骨"],
+        [120,48,234,24,"陰茎"],[120,150,234,206,"陰嚢中隔"],[156,140,234,150,"精巣（左）"]]
+};}};
+
+/* ================= 追加症例 ================= */
+C({id:"herniation", name:"脳ヘルニア（大脳鎌下・鉤・扁桃ヘルニア）", reg:"頭部", sev:"crit", alias:"脳ヘルニア 鉤ヘルニア テント切痕ヘルニア 大脳鎌下ヘルニア 扁桃ヘルニア 大後頭孔ヘルニア 正中偏位 瞳孔不同",
+  keys:["意識障害","片麻痺・脱力","頭痛","嘔吐・嘔気","頭部外傷","視覚異常・複視"],
+  v:[{tpl:"head-vent",m:"CT",label:"大脳鎌下ヘルニア",wl:W.sub,o:{shift:13},cap:"左の大きな急性硬膜下血腫で、帯状回が大脳鎌の下をくぐって右へ押し出されています（正中偏位）。対側の側脳室の拡大は、モンロー孔の閉塞による水頭症のサインです。",
+      les:p=>ring([120,120,84,98],[104,120,70,98],p.blood),
+      ann:[[196,120,234,60,"大きな急性硬膜下血腫"],[108,60,6,30,"大脳鎌下ヘルニア（正中偏位）"]]},
+     {tpl:"head-base",m:"CT",label:"鉤（テント切痕）ヘルニア",wl:W.sub,cap:"左側頭葉の内側（鉤）が、テントの縁を越えて内側へはみ出し、鞍上槽・迂回槽が消え、中脳が反対側へ押されています。同側の瞳孔散大（動眼神経の圧迫）が起こります。",
+      les:`<path d="M200 70 Q214 122 196 176 L188 170 Q204 122 192 76Z" fill="#d6d6d6"/><path d="M132 112 Q146 116 146 132 Q140 146 130 144 Q126 128 132 112Z" fill="#8c8c8c"/><path d="M114 141 L120 150 L126 141Z" fill="#8c8c8c"/>`,
+      ann:[[140,128,234,100,"内側へはみ出した鉤"],[120,146,6,206,"消えた脳槽・押された中脳"],[200,122,234,160,"血腫"]]},
+     {tpl:"head-sag",m:"T1",label:"扁桃ヘルニア（矢状断）",o:{tonsil:22},cap:"小脳扁桃が大後頭孔より下へ押し込まれ、延髄を圧迫しています（大後頭孔ヘルニア）。呼吸停止の危険がある最も危険なヘルニアです。",
+      wl:"T1強調像 矢状断",les:`<path d="M152 178 Q164 182 174 178" stroke="#222" stroke-width="0" fill="none"/>`,
+      ann:[[163,184,234,206,"大後頭孔より下の扁桃"],[140,170,234,150,"圧迫された延髄"]]}],
+  sx:["頭蓋内の占拠性病変（血腫・梗塞の浮腫・腫瘍）、急性水頭症で頭蓋内圧が上がる","意識レベル低下、瞳孔不同（鉤ヘルニア）、片麻痺、Cushing 徴候（高血圧・徐脈）、呼吸の異常（扁桃ヘルニア）"],
+  ct:["大脳鎌下ヘルニア：正中偏位（透明中隔の偏位）、対側側脳室の拡大（モンロー孔の閉塞）、前大脳動脈領域の梗塞","鉤（テント切痕）ヘルニア：鞍上槽・迂回槽の消失、中脳の変形・偏位、後大脳動脈領域の梗塞、Duret 出血（脳幹）","扁桃ヘルニア：大後頭孔の周りの脳槽（大槽）の消失","上行性テント切痕ヘルニア（後頭蓋窩の占拠性病変で、上方へ）もある"],
+  mri:["矢状断で扁桃の下垂、冠状断で鉤の偏位がよく分かる","急性期は CT で評価することが多い"],
+  tech:["脳槽（鞍上槽・迂回槽・四丘体槽・大槽）が見えているかを必ず確認する習慣をつける","撮影中の意識レベル・瞳孔・呼吸の変化に注意し、変化があれば直ちに中断して医師へ","頭部の傾きを直して左右対称に撮ると、偏位や脳槽の左右差が判断しやすい","矢状断・冠状断の再構成で偏位を確認"],
+  rep:["脳槽の消失・正中偏位・扁桃の下垂（ヘルニアのサイン）","撮影中の瞳孔不同・意識低下・呼吸の変化"],
+  ddx:["急性硬膜下血腫","急性硬膜外血腫","高血圧性脳出血（被殻出血）","キアリ奇形（I型）","低髄液圧症候群"],
+  techQ:QQ("脳ヘルニアを疑うとき、CT で必ず確認したい構造は？","脳槽（鞍上槽・迂回槽・大槽）が見えているか、正中偏位の有無",["副鼻腔の粘膜","頭皮の厚さ","松果体の石灰化の有無だけ"],"脳槽の消失は、脳が押し出されているサインです。"),
+  repQ:RR("頭部外傷の患者の CT 中に、片方の瞳孔が開いていると看護師から伝えられた。CT では大きな血腫と迂回槽の消失がある。対応は？","撮影を最小限にとどめ、鉤ヘルニアとして直ちに医師へ伝える","緊急の減圧手術や浸透圧利尿薬が必要な状態です。")
+});
+
+C({id:"sih", name:"低髄液圧症候群（脳脊髄液漏出症）", reg:"頭部", sev:"urg", alias:"低髄液圧 脳脊髄液漏出症 起立性頭痛 硬膜の造影 脳の下垂 brain sagging キアリとの鑑別",
+  keys:["頭痛","嘔吐・嘔気","めまい・ふらつき","耳の痛み・耳後部の腫れ","頸部痛"],
+  v:[{tpl:"head-sag",m:"T1",label:"矢状断（脳の下垂）",o:{tonsil:10},wl:"T1強調像 矢状断",cap:"脳全体が下に落ち込み（brain sagging）、小脳扁桃の下垂、橋の前面の扁平化、中脳と橋の角度の狭小化、下垂体の腫大が見られます。キアリ奇形と間違えやすい画像です。",
+      les:`<ellipse cx="111" cy="128" rx="10" ry="7" fill="#9a9a9a"/><path d="M126 140 Q122 152 128 166" stroke="#fff" stroke-width="0" fill="none"/>`,
+      ann:[[163,178,234,206,"扁桃の下垂"],[111,128,6,96,"下垂体の腫大"],[140,150,234,150,"橋の前面の扁平化"]]},
+     {tpl:"head-vent",m:"T1C",label:"造影 T1（硬膜の造影）",wl:"造影 T1強調像",cap:"脳表の硬膜が全周にわたって均一に厚く造影されています（びまん性硬膜造影）。両側の薄い硬膜下水腫を伴うこともあります。",
+      les:`<ellipse cx="120" cy="120" rx="83" ry="97" fill="none" stroke="#f2f2f2" stroke-width="3"/><path d="M42 80 Q36 120 44 160" stroke="#8a8a8a" stroke-width="5" fill="none"/><path d="M198 80 Q204 120 196 160" stroke="#8a8a8a" stroke-width="5" fill="none"/>`,
+      ann:[[120,24,234,24,"びまん性の硬膜造影"],[44,120,6,150,"薄い硬膜下水腫"]]}],
+  sx:["立ったり座ったりすると強くなり、横になると軽くなる頭痛（起立性頭痛）","耳鳴り・聴覚の異常、頸部痛、悪心","腰椎穿刺後・外傷後のほか、誘因なく起こる（特発性）"],
+  ct:["多くは正常、硬膜下水腫・血腫","CT ミエログラフィー：髄液の漏出部位の評価"],
+  mri:["びまん性の硬膜造影（造影 T1）","脳の下垂：小脳扁桃の下垂、橋の前面の扁平化、脳槽の狭小化、下垂体の腫大、静脈洞の拡張","硬膜下水腫・血腫","脊椎 MRI（脂肪抑制 T2）で硬膜外の液体貯留"],
+  tech:["キアリ奇形と似るため、造影 T1（硬膜造影）と症状（起立性頭痛）の情報を共有する","硬膜下血腫を伴う場合、穿頭術だけでは改善しにくいことがある（医師判断）","脊椎の撮像（漏出部位の検索）は施設のプロトコルで"],
+  rep:["硬膜下血腫の合併、意識障害の出現"],
+  ddx:["キアリ奇形（I型）","髄膜炎（軟膜・くも膜の造影）","慢性硬膜下血腫"],
+  techQ:QQ("扁桃が下がって見える患者で、低髄液圧症候群とキアリ奇形を見分けるのに役立つ所見は？","びまん性の硬膜造影と脳全体の下垂（下垂体の腫大、橋の扁平化）",["扁桃の下垂だけ","脳室の大きさだけ","頭皮の厚さ"],"キアリ奇形は扁桃だけが下がり、硬膜の造影や脳全体の下垂はありません。治療が全く違います。"),
+  repQ:RR("起立性頭痛の患者の MRI で、扁桃の下垂とびまん性の硬膜造影、両側の硬膜下血腫がある。対応は？","低髄液圧症候群の可能性と硬膜下血腫の合併を医師へ伝える","キアリ奇形と誤って手術すると悪化することがあります。",["キアリ奇形と報告する","硬膜下血腫は伝えない","通常の読影依頼だけにする"])
+});
+
+C({id:"myocarditis", name:"急性心筋炎（心臓 MRI）", reg:"胸部", sev:"crit", alias:"心筋炎 劇症型心筋炎 心臓MRI LGE 遅延造影 T2 浮腫 Lake Louise ウイルス",
+  keys:["胸痛","呼吸困難","発熱","失神","心房細動・心疾患","倦怠感"],
+  v:[{tpl:"chest-heart",m:"T1C",label:"遅延造影（LGE）",wl:"遅延造影 MRI（心筋の短軸に相当）",cap:"左心室の側壁の心外膜側（外側）に、斑状・線状の遅延造影。心筋梗塞（内膜側から広がる）とは分布が違います。",
+      les:`<path d="M165 110 Q174 124 167 142" stroke="#ffffff" stroke-width="4.6" fill="none"/><path d="M140 108 Q150 106 158 110" stroke="#e0e0e0" stroke-width="2" fill="none"/>`,
+      ann:[[168,126,234,94,"心外膜側の遅延造影"]]},
+     {tpl:"chest-heart",m:"STIR",label:"T2 強調（STIR）",wl:"T2強調（黒い血液・脂肪抑制）",cap:"同じ部分の心筋が高信号で、浮腫（急性の炎症）を示します。",
+      les:`<path d="M164 112 Q172 124 166 140" stroke="#d8d8d8" stroke-width="5" fill="none" opacity="0.8"/>`,
+      ann:[[168,126,234,94,"心筋の浮腫"]]}],
+  sx:["感冒症状のあとの胸痛・息切れ・動悸、失神","心電図変化・トロポニン上昇（心筋梗塞と似る）","劇症型では急速にショック・致死的不整脈に"],
+  ct:["冠動脈 CT で有意狭窄がない（急性冠症候群の除外）","心嚢液、遅延相での心筋の造影（参考）"],
+  mri:["T2 強調・T2 マッピングで心筋の浮腫","遅延造影（LGE）：心外膜側〜中層の斑状の造影（側壁・下側壁に多い）","T1 マッピング・ECV の上昇","Lake Louise 基準で評価"],
+  tech:["心電図同期と息止めが必要。息止めの練習と、不整脈があればシーケンスを工夫","遅延造影は造影剤投与後 10〜15 分ごろ、TI（反転時間）を正常心筋が黒くなるように合わせる","劇症型は状態が急変しうるので、心臓 MRI より循環管理が優先（医師判断）"],
+  rep:["撮影中の不整脈・血圧低下・意識低下","広範な遅延造影・心嚢液"],
+  ddx:["急性心筋梗塞（造影CTでの所見）","たこつぼ心筋症","心嚢液貯留・心タンポナーデ"],
+  techQ:QQ("心臓 MRI の遅延造影（LGE）で、正常な心筋を黒く写すために合わせるのは？","TI（反転時間）",["TE（エコー時間）だけ","スライス厚","受信バンド幅"],"正常心筋の信号がゼロになる TI に合わせると、異常な造影がはっきり見えます。"),
+  repQ:RR("胸痛で入院した若年者の心臓 MRI 中、心電図モニターに不整脈が続けて出始めた。対応は？","撮影を中断し、直ちに医師・看護師へ伝える","心筋炎は致死的な不整脈を起こすことがあります。",["撮影を最後まで続ける","不整脈はアーチファクトの原因になるので無視する","患者に息を止め続けるよう指示する"])
+});
+
+C({id:"takotsubo", name:"たこつぼ心筋症", reg:"胸部", sev:"urg", alias:"たこつぼ 心尖部のバルーニング ストレス 閉経後女性 一過性 左室壁運動異常",
+  keys:["胸痛","呼吸困難","失神","高齢者","心房細動・心疾患"],
+  v:[{tpl:"chest-heart",m:"T2",label:"シネ MRI（収縮期）",wl:"シネ MRI（左室の収縮期）",cap:"収縮期に心臓の付け根（基部）はよく縮んでいるのに、心尖部は動かず風船のようにふくらんでいます（たこつぼの形）。",
+      les:`<ellipse cx="166" cy="114" rx="20" ry="18" fill="#e8e8e8"/><ellipse cx="140" cy="140" rx="7" ry="6" fill="#e8e8e8"/>`,
+      ann:[[170,108,234,70,"動かない心尖部（風船状）"],[140,142,234,170,"よく縮む基部"]]},
+     {tpl:"chest-heart",m:"T1C",label:"遅延造影（LGE）",wl:"遅延造影 MRI",cap:"遅延造影はない（または軽微）ことが多く、心筋梗塞や心筋炎との区別に役立ちます。",les:"",
+      ann:[[160,124,234,94,"遅延造影なし"]]}],
+  sx:["閉経後の女性に多い、精神的・身体的ストレスのあとの胸痛・息切れ","心電図・トロポニンは急性心筋梗塞と似る","多くは数週間で回復するが、急性期は心不全・ショック・不整脈・左室内血栓・心破裂を起こしうる"],
+  ct:["冠動脈 CT で、壁運動異常に見合う有意狭窄がない","心尖部の血栓（造影欠損）"],
+  mri:["シネで心尖部のバルーニングと基部の過収縮（中部型・基部型もある）","T2 で心筋の浮腫","遅延造影は通常ない（または軽微）"],
+  tech:["急性冠症候群の除外（冠動脈造影・冠動脈 CT）が優先","シネは心電図同期・息止めで、左室の長軸像を撮る","左室内血栓がないか確認できるよう撮像する（遅延造影や造影後の画像）"],
+  rep:["左室内の血栓","心嚢液（心破裂の危険）"],
+  ddx:["急性心筋梗塞（造影CTでの所見）","急性心筋炎（心臓 MRI）"],
+  techQ:QQ("たこつぼ心筋症の心臓 MRI で、心筋梗塞と区別するのに役立つのは？","遅延造影が通常ない（または軽微）こと",["冠動脈の閉塞","心外膜側の広い遅延造影","心嚢液が必ずあること"],"たこつぼ心筋症は一過性の壁運動異常で、心筋の線維化（遅延造影）はほとんどありません。"),
+  repQ:RR("たこつぼ心筋症で入院中の患者の造影 CT で、動かない心尖部に造影欠損（血栓）がある。対応は？","左室内血栓として直ちに医師へ伝える","血栓は脳塞栓などの原因になり、抗凝固療法が検討されます。")
+});
+
+C({id:"gastric-volvulus", name:"胃軸捻転・急性胃拡張", reg:"腹部・骨盤", sev:"crit", alias:"胃軸捻転 間膜軸性 臓器軸性 急性胃拡張 食道裂孔ヘルニア 胃管 Borchardt",
+  keys:["腹痛（上腹部）","腹部膨満","嘔吐・嘔気","ショック・血圧低下","高齢者"],
+  v:[{tpl:"abd-upper",m:"CT",label:"急性胃拡張",wl:W.abd,cap:"胃が液体と空気で大きく拡張し、腹部の大部分を占めています。過食・糖尿病・術後などで起こり、胃壁の虚血や穿孔、誤嚥の危険があります。",
+      les:`<ellipse cx="152" cy="112" rx="66" ry="50" fill="{fluid}" stroke="#b8b8b8" stroke-width="2.4"/><path d="M90 92 Q152 60 214 92 L214 78 Q152 50 90 78Z" fill="{air}"/><path d="M88 92 L216 92" stroke="#cfcfcf" stroke-width="1.4"/>`,
+      ann:[[152,120,234,180,"拡張した胃（液体）"],[152,80,234,40,"胃内の空気（ニボー）"]]},
+     {tpl:"abd-upper",m:"CT",label:"胃軸捻転（間膜軸性）",wl:W.abd,cap:"胃が回転し、前庭部（出口）が胃底部より上に来ています。拡張した胃に 2 つの空気と液体の層（ニボー）があり、捻れた部分で胃の通過が途絶えています。",
+      les:`<ellipse cx="160" cy="96" rx="44" ry="26" fill="{fluid}" stroke="#b8b8b8" stroke-width="2.2"/><path d="M118 86 Q160 64 204 86 L204 80 Q160 60 118 80Z" fill="{air}"/><ellipse cx="128" cy="140" rx="30" ry="20" fill="{fluid}" stroke="#b8b8b8" stroke-width="2.2"/><path d="M100 134 Q128 118 156 134 L156 128 Q128 114 100 128Z" fill="{air}"/><path d="M146 118 q6 -6 12 0 q6 6 12 0" stroke="#efefef" stroke-width="2" fill="none"/>`,
+      ann:[[158,118,234,150,"捻れた部分"],[160,84,234,40,"2 つのニボー"]]}],
+  sx:["突然の上腹部痛・膨満、吐きたいのに吐けない、胃管が入らない（Borchardt の三徴：胃軸捻転）","高齢者・食道裂孔ヘルニア・横隔膜の異常","急性胃拡張：過食、糖尿病、術後、向精神薬、神経性やせ症など"],
+  ct:["胃の著明な拡張、胃の位置の異常（前庭部が胃底部より上：間膜軸性、大彎が小彎より上：臓器軸性）","捻れた部分での通過途絶","胃壁の造影不良・壁内ガス・門脈ガス・遊離ガス（虚血・穿孔）"],
+  mri:["急性期は CT"],
+  tech:["造影 CT（胃壁の造影を評価）、冠状断・矢状断で胃の位置関係を示す","嘔吐・誤嚥に注意し、撮影台では顔を横に向けられるよう準備","胃管が入っている場合は、先端の位置も確認できるよう撮影範囲を設定"],
+  rep:["胃壁の造影不良・壁内ガス・門脈ガス・遊離ガス","撮影中の嘔吐・誤嚥"],
+  ddx:["幽門狭窄（胃癌・潰瘍）","腸閉塞","S状結腸軸捻転"],
+  techQ:QQ("胃軸捻転を CT で示すのに役立つ再構成は？","冠状断・矢状断で、前庭部と胃底部の位置関係を示す",["肺野条件の横断のみ","骨条件の 3D","頭部の冠状断"],"捻転の向き（間膜軸性か臓器軸性か）と捻れた部分は、多断面で分かりやすくなります。"),
+  repQ:RR("上腹部痛の高齢者の CT で、胃が著明に拡張し、胃壁の一部が造影されず、門脈ガスがある。対応は？",V5_NOW,"胃壁の壊死を疑う所見で、緊急の減圧や手術が必要です。")
+});
+
+C({id:"testicular-torsion", name:"精巣捻転", reg:"腹部・骨盤", sev:"crit", alias:"精巣捻転 陰嚢痛 whirlpool sign 精索 エコー優先 思春期",
+  keys:["鼠径部・大腿内側の痛み","腹痛（下腹部）","嘔吐・嘔気","腹痛（右下腹部）","腹痛（左下腹部）"],
+  v:[{tpl:"scrotum",m:"CTC",wl:W.abd,cap:"右の精巣が腫れて造影されにくく、精索が渦を巻くようにねじれています（whirlpool sign）。左の正常な精巣と比べて判断します。",
+      les:`<ellipse cx="84" cy="140" rx="30" ry="35" fill="#6a6a6a" stroke="#9a9a9a" stroke-width="2"/><path d="M92 82 q-8 6 0 12 q8 6 0 12 q-8 6 0 12" stroke="#d0d0d0" stroke-width="2.4" fill="none"/>`,
+      ann:[[84,140,6,190,"腫大し造影されない精巣"],[92,96,6,40,"ねじれた精索（whirlpool）"]]},
+     {tpl:"scrotum",m:"T2",wl:"T2強調像",cap:"T2 強調像では捻転した精巣の信号が不均一（出血・梗塞）になります。ただし診断と治療の判断はエコーが最優先で、MRI で時間を使ってはいけません。",
+      les:`<ellipse cx="84" cy="140" rx="30" ry="35" fill="#7a7a7a"/>${dotsF([[78,130],[90,146],[84,156],[76,148]],4,"#3a3a3a")}`,
+      ann:[[84,140,6,190,"不均一な信号"]]}],
+  sx:["思春期の男子に多い、突然の陰嚢痛（夜間・睡眠中も）","下腹部痛・嘔吐だけを訴えることがあり、腹痛として CT が撮られることもある","発症から約 6 時間以内の整復が精巣を救う目安（時間との勝負）"],
+  ct:["精巣の腫大・造影不良、精索のねじれ（whirlpool sign）、陰嚢水腫","腹痛で撮った CT の撮影範囲に陰嚢が入っていないこともある"],
+  mri:["T2 で不均一な信号、造影不良","時間がかかるため、救急では原則行わない"],
+  tech:["第一選択はカラードプラ超音波。CT/MRI が撮られた場合でも、精巣捻転を疑ったら撮影や読影の追加で時間を使わない","男性の下腹部痛・鼠径部痛では、陰嚢まで撮影範囲に含めるかを医師と確認（被ばくとのバランス）","陰嚢の被ばくを考え、目的外の撮影を避ける"],
+  rep:["精巣の造影不良・精索のねじれ（直ちに泌尿器科の判断が必要）"],
+  ddx:["精巣上体炎（血流は増加）","鼠径ヘルニア嵌頓","精巣付属器（垂）捻転"],
+  techQ:QQ("精巣捻転を疑う患者の画像検査として、最も優先されるのは？","カラードプラ超音波（エコー）",["造影 MRI","骨盤の単純 CT を何度も撮る","腹部 X 線写真"],"精巣捻転は時間との勝負です。CT や MRI で時間を使わないことが大切です。"),
+  repQ:RR("下腹部痛の男子中学生の CT の撮影範囲の端で、右の陰嚢が腫れ、精巣の造影が弱く見える。対応は？","精巣捻転の可能性として直ちに医師へ伝える","発症から数時間以内の手術で精巣を救える可能性があります。")
+});
+
+C({id:"cauda-equina", name:"馬尾症候群（巨大椎間板ヘルニアなど）", reg:"脊椎", sev:"crit", alias:"馬尾症候群 膀胱直腸障害 サドル麻痺 会陰部のしびれ 尿閉 巨大ヘルニア 緊急手術",
+  keys:["腰痛","下肢のしびれ・痛み","排尿・排便障害","歩行障害"],
+  v:[{tpl:"spine-l",m:"T2",wl:"T2強調像 矢状断",cap:"L4/5 椎間板が大きく後方へ脱出し、硬膜嚢（脊柱管）をほぼ埋めて馬尾を押しつぶしています。膀胱直腸障害があれば緊急手術の適応です。",
+      les:`<path d="M123 162 Q140 158 150 166 L150 186 Q138 194 123 184Z" fill="#3e3e3e"/>`,
+      ann:[[138,174,234,140,"脱出した椎間板（脊柱管を占拠）"],[139,140,234,98,"圧迫される馬尾"]]}],
+  sx:["腰痛・両下肢の痛み・しびれ","会陰部（サドル状）のしびれ、尿が出ない・漏れる、便失禁（膀胱直腸障害）","既知の腰椎椎間板ヘルニア・脊柱管狭窄症の急な悪化、硬膜外血腫・膿瘍・腫瘍でも起こる"],
+  ct:["CT では脊柱管内の椎間板・血腫の評価は限られる（MRI が基本）"],
+  mri:["巨大な椎間板ヘルニアなどによる硬膜嚢（馬尾）の高度な圧迫","硬膜外血腫・膿瘍・腫瘍の除外（必要なら造影）"],
+  tech:["膀胱直腸障害を伴う腰痛は「緊急 MRI」：予約枠を待たずに医師と撮影時期を相談","T2 矢状断・横断で圧迫の高さと程度を示す","残尿・尿閉の情報があれば共有する（画像だけでは重症度が分からない）"],
+  rep:["硬膜嚢の高度な圧迫（緊急手術の判断）","膀胱直腸障害の訴え"],
+  ddx:["腰椎椎間板ヘルニア","腰部脊柱管狭窄症","特発性脊髄硬膜外血腫","化膿性脊椎炎・椎間板炎"],
+  techQ:QQ("腰痛の患者で、緊急 MRI が必要な「危険なサイン」はどれ？","会陰部のしびれや尿閉・便失禁（膀胱直腸障害）",["長年続く軽い腰痛","前かがみで楽になる","天気で痛みが変わる"],"馬尾症候群は 48 時間以内の手術が予後を左右するといわれます。"),
+  repQ:RR("腰痛の患者の MRI で、大きな椎間板ヘルニアが硬膜嚢をほぼ埋めている。問診票に「昨日から尿が出にくい」とある。対応は？","馬尾症候群の可能性として直ちに医師へ伝える","緊急手術の判断が必要です。")
+});
+
+C({id:"open-fx", name:"開放骨折（軟部組織内のガス）", reg:"骨・関節", sev:"urg", alias:"開放骨折 Gustilo 軟部組織内ガス 皮膚欠損 感染 抗菌薬",
+  keys:["高エネルギー外傷","転倒","足関節・踵の痛み","皮膚の発赤・腫脹"],
+  v:[{tpl:"ankle-sag",m:"CTB",wl:W.bone,cap:"脛骨の遠位が骨折し、骨片が前方へずれています。骨折部の周りの軟部組織と皮膚の欠損部に空気（黒い点）があり、骨折部が外界とつながっている（開放骨折）ことを示します。",
+      les:`<path d="M100 74 L134 86" stroke="#000" stroke-width="2.6"/><path d="M96 78 L104 74" stroke="#000" stroke-width="2"/>${dotsF([[84,70],[78,80],[88,86],[72,92],[82,96],[70,74],[90,60]],2.2,"#000")}<path d="M62 64 Q58 78 64 92" stroke="#000" stroke-width="3" fill="none"/>`,
+      ann:[[116,80,234,60,"骨折線"],[80,84,6,60,"軟部組織内の空気"],[62,78,6,110,"皮膚の欠損"]]}],
+  sx:["高エネルギー外傷、骨折部の皮膚の傷・骨の露出、出血","汚染（泥・土）を伴うと感染の危険が高い"],
+  ct:["骨折部の周りの軟部組織内の空気（ガス）","骨片の転位、関節内への進展、異物（土・ガラス）","注意：外傷直後の空気は開放創からの流入。数日後に出る空気はガス壊疽を疑う"],
+  mri:["急性期は CT"],
+  tech:["骨条件と軟部条件の両方で再構成（空気・異物・血腫）","骨折部の上下の関節を含めて撮影","創部のガーゼ・副子（シーネ）の位置を把握し、アーチファクトや空気と誤認しないよう情報を共有","血管損傷が疑われるときは造影 CTA（医師の指示）"],
+  rep:["軟部組織内の空気（開放骨折）・異物","血管損傷（造影剤の漏出・途絶）"],
+  ddx:["閉鎖骨折（皮膚の外の空気・ガーゼとの区別）","ガス壊疽（受傷から時間がたって出る空気）"],
+  techQ:QQ("開放骨折の CT で、骨条件に加えて作りたい画像は？","軟部条件（空気・異物・血腫の評価）",["肺野条件だけ","脳条件だけ","何も追加しない"],"軟部組織内の空気や異物は、軟部条件で評価しやすくなります。"),
+  repQ:RR("下腿の高エネルギー外傷の CT で、骨折部の周りの軟部組織に空気と小さな高吸収の異物がある。対応は？","開放骨折を疑う所見として、異物の位置とあわせて医師へ伝える","開放骨折は早期の抗菌薬投与と洗浄・デブリドマンが必要です。")
+});
+
+/* 「医師に伝えるポイント」問題の追加 */
+P("herniation","脳槽（鞍上槽・迂回槽・大槽）の消失と正中偏位の程度、撮影中の瞳孔・意識の変化");
+P("myocarditis","撮影中の不整脈・血圧の変化と、遅延造影の範囲・心嚢液");
+P("gastric-volvulus","胃壁の造影不良・壁内ガス・門脈ガス（虚血・壊死の有無）");
+P("testicular-torsion","患側の精巣の造影不良と精索のねじれ（発症からの時間も重要）");
+P("cauda-equina","硬膜嚢の圧迫の高さと程度、膀胱直腸障害の訴え");
+P("open-fx","軟部組織内の空気・異物の位置と、血管損傷の有無");
+
+/* ================= 表現の修正 ================= */
+(function(){
+  const g = id => CASES.find(x=>x.id===id);
+  const swap = (arr, from, to) => { const i = arr.findIndex(s=>s.includes(from)); if (i>=0) arr[i] = arr[i].replace(from, to); return i>=0; };
+  /* 被殻出血：貧血のピットフォール */
+  swap(g("ich").ct, "急性期の血腫は高吸収（CT 値 およそ 60〜80 HU）", "急性期の血腫は高吸収（CT 値 およそ 60〜80 HU。ただし高度の貧血がある患者では等吸収に近くなることがある）");
+  /* 脳梗塞：ポジショニング */
+  g("stroke").tech.push("ASPECTS の評価や左右比較がしやすいよう、頭部の傾きを直して左右対称に撮る");
+  /* 金属：高 keV */
+  g("art-metal").tech = g("art-metal").tech.map(t => t.replace("デュアルエナジー CT の仮想単色X線画像（高keV）","デュアルエナジー CT の仮想単色X線画像（高keV）（ただし高keVでは造影コントラストが低下する）"));
+  /* バンド幅と SNR */
+  g("art-susc").tech = g("art-susc").tech.map(t => t.replace("バンド幅を広く","バンド幅を広く（ただし SNR は低下する）"));
+  g("art-chem").tech = g("art-chem").tech.map(t => t==="受信バンド幅を広げる" ? "受信バンド幅を広げる（ただし SNR は低下する）" : t);
+  /* パラレルイメージング：ノイズ対策と折り返し対策を分ける */
+  g("art-pi").tech = ["【ノイズ（g-factor）対策】倍速数を下げる、目的部位に合ったコイルを選び近くに配置する","【残存折り返し対策】FOV を広げる、キャリブレーション（感度マップ）を取り直す（患者が動いたときも）"];
+  /* ストリーク：原因の切り分けまとめカードとして整理 */
+  const s = g("art-streak");
+  s.name = "ストリークアーチファクト（CT・原因の切り分けまとめ）";
+  s.tech = ["「ストリーク＝金属」と決めつけず、出ている場所と状況から原因を切り分ける（下の「鑑別」から各原因のカードへ移動できます）",
+    "高吸収の物から放射状 → 金属（MAR・高管電圧・高 keV）／高濃度造影剤（生食後押し・右腕から注入）",
+    "体の厚い方向（横）に強い筋とノイズ → フォトン・スターベーション（腕の挙上・管電流・逐次近似再構成）",
+    "厚い骨に挟まれた部位の黒い帯 → ビームハードニング（線質硬化補正・薄いスライス）",
+    "動いた構造の周り → モーション（固定・声かけ・心電図同期）、体の辺縁 → FOV 外（センタリング・腕の挙上）"];
+  s.ddx = ["金属アーチファクト","フォトン・スターベーション","高濃度造影剤によるストリーク","ビームハードニング","モーションアーチファクト","FOV外アーチファクト"];
+})();
+
+/* ===== 対策のトレードオフ（副作用）と、再撮影・やり直しの目安 ===== */
+const TRADE = {
+  "art-metal":["MAR は新たなアーチファクトや金属近くの構造のゆがみを生むことがあるため、元の画像も一緒に送る","高管電圧・高 keV は造影コントラストが低下する"],
+  "art-bh":["薄いスライスはノイズが増える"],
+  "art-photon":["管電流を上げると被ばくが増える","逐次近似再構成を強くかけすぎると画像の質感（テクスチャ）が変わり、淡い病変が見えにくくなることがある"],
+  "art-pve":["スライスを薄くすると部分容積効果は減るが、ノイズが増え、MRI では撮像時間が延びる（データ量も増える）"],
+  "art-scatter":["コリメーションを狭くすると撮影時間が延びる"],
+  "art-ct-motion":["心電図同期撮影は被ばくが増えることがあり、心拍数・不整脈の影響を受ける"],
+  "art-contrast":["造影剤の濃度・速度を下げすぎると、目的の血管の造影が不十分になる"],
+  "art-fov":["ラージ FOV は画素が大きくなり、分解能が下がる"],
+  "art-windmill":["ピッチを下げると撮影時間が延び、被ばくが増える"],
+  "art-view-alias":["回転速度を落とすと撮影時間が延び、体動の影響を受けやすくなる"],
+  "art-motion":["PROPELLER/BLADE は撮像時間が延び、放射状の筋状アーチファクトが出ることがある","パラレルイメージングで時間を短くすると SNR が低下する"],
+  "art-flow":["飽和パルスを増やすと SAR（発熱）や撮像時間が増える"],
+  "art-ata":["PLD を長くすると標識した血液の信号が減衰し、SNR が低下する"],
+  "art-susc":["バンド幅を広げると SNR が低下する","マルチショット EPI は撮像時間が延び、体動に弱くなる"],
+  "art-chem":["バンド幅を広げると SNR が低下する"],
+  "art-dielectric":["1.5T では SNR が下がる"],
+  "art-fatsat":["STIR は SNR が低く、造影後には使えない（造影効果も抑制される）"],
+  "art-alias":["FOV を広げると分解能が下がる（マトリックスを増やすと撮像時間が延びる）","位相オーバーサンプリングは撮像時間の延長または SNR の変化を伴う"],
+  "art-gibbs":["マトリックスを増やす・FOV を縮小すると、SNR が低下し撮像時間が延びる"],
+  "art-crosstalk":["スライスギャップを空けると、ギャップに入った小病変を見逃す危険がある"],
+  "art-blur":["ETL を短くすると撮像時間が延びる"],
+  "art-pi":["倍速数を下げると撮像時間が延びる"],
+  "art-magic":["TE を長くすると SNR が下がり、撮像時間が延びることがある"]
+};
+const REDO = {
+  "art-ring":["リングが出たら、そのまま撮影を続けない。エアキャリブレーションを実施・確認し、改善しなければサービスへ連絡（他の装置での撮影を医師と相談）"],
+  "art-metal":["再撮影の前に、まず MAR・高 keV など生データからの再構成で改善できないか試す（追加の被ばくなし）"],
+  "art-pve":["厚いスライスしかない場合は、生データが残っていれば薄いスライスを再構成する（撮り直さない）"],
+  "art-fov":["生データが残っていれば、視野外補正・ラージ FOV で再構成してから再撮影を検討する"],
+  "art-photon":["再撮影は追加の被ばくになるため、医師と相談してから。次回のために腕の位置・撮影条件を記録する"],
+  "art-ct-motion":["偽フラップか本物か判断できないときは、心電図同期での再撮影を医師と相談する（技師の判断でアーチファクトと決めつけない）"],
+  "art-contrast":["技師の判断で造影剤を追加注入しない。追加撮影は医師の指示で"],
+  "art-motion":["体動で診断できない場合、同じ条件で繰り返さない。PROPELLER/BLADE・撮像時間の短縮・鎮静の要否などの変更を医師と相談する"],
+  "art-susc":["金属で評価できない場合は、シーケンス変更（FSE・マルチショット EPI）で再撮像するか、CT への変更を医師と相談する"],
+  "art-alias":["折り返しが病変にかかった場合は、FOV・位相方向を変えて再撮像する"],
+  "art-gibbs":["空洞症と迷う場合は、条件を変えて再撮像して確認する"],
+  "art-fatsat":["脂肪抑制ムラで評価できない場合は、STIR・Dixon に変えて再撮像する"],
+  "art-zipper":["ドア・持ち込み機器を確認して 1 回だけ撮り直す。それでも出る場合は撮影を止めて上司へ報告"],
+  "art-spike":["1 回撮り直して再現するか確認。繰り返す場合は撮影を止めて上司・サービスへ連絡"],
+  "art-pi":["患者が動いた後は、キャリブレーションを取り直してから再撮像する"],
+  "art-dc":["FOV をずらして確認し、装置の異常なら上司へ報告（患者ごとに撮り直しても解決しない）"]
+};
+Object.entries(TRADE).forEach(([id,a]) => { const c = CASES.find(x=>x.id===id); if (c) c.trade = a; });
+Object.entries(REDO).forEach(([id,a]) => { const c = CASES.find(x=>x.id===id); if (c) c.redo = a; });
+
+/* ===== ★まず覚える30選（当直・救急の最低ライン） ===== */
+const STARTER = ["stroke","ich","sah","asdh","edh","csdh","herniation",
+  "dissection-a","pe","ptx","hemothorax","pericardial","pulm-edema",
+  "perforation","strangulation","sbo","appendicitis","cholecystitis","aaa-rupture","sma-occlusion","ureter-stone",
+  "liver-injury","spleen-injury","pelvic-fx","cspine-fx","fnf","cauda-equina",
+  "art-ring","art-ct-motion","art-metal"];
+
+/* アーチファクトを分類順に並べ直す（v0.8 で追加した症例はアーチファクトより前へ） */
+(function(){
+  const arts = CASES.filter(c=>c.reg==="アーチファクト"), rest = CASES.filter(c=>c.reg!=="アーチファクト");
+  arts.sort((a,b)=> ART_CATS.indexOf(a.cat) - ART_CATS.indexOf(b.cat));
+  CASES.length = 0; CASES.push(...rest, ...arts);
+})();
+
+</script>
+<script>
 /* 撮像ポイント問題（techQ）と緊急所見トレーニング（repQ）
    T(id, 問題, 正解, [誤答3つ], 解説) / R(...) 。既に設定されている症例は上書きしない。
    R の誤答を省略すると、緊急所見用の共通の誤答を使う。 */
@@ -4927,7 +5210,7 @@ R("fournier","会陰部の腫れと発熱のある糖尿病患者。CT で皮下
 /* ===== 準備 ===== */
 CASES.sort((a,b) => REGIONS.indexOf(a.reg) - REGIONS.indexOf(b.reg));
 const BY_ID = Object.fromEntries(CASES.map(c => [c.id, c]));
-const TPL_MOD = {"head-vent":"CT","head-base":"CT","head-post":"CT","face-orbit":"CT","face-max":"CT","neck":"CTC","spine-l":"T2","spine-c":"T2","chest":"CTC","chest-heart":"CTC","chest-lung":"CTL","abd-upper":"CTC","abd-kidney":"CTC","abd-mid":"CTC","abd-low":"CTC","pelvis":"CTC","hip-cor":"CT","knee-sag":"PDFS","shoulder-cor":"T2","head-sag":"T1","neck-low":"CTC","pelvis-m":"T2","wrist-cor":"CTB","ankle-sag":"T1"};
+const TPL_MOD = {"head-vent":"CT","head-base":"CT","head-post":"CT","face-orbit":"CT","face-max":"CT","neck":"CTC","spine-l":"T2","spine-c":"T2","chest":"CTC","chest-heart":"CTC","chest-lung":"CTL","abd-upper":"CTC","abd-kidney":"CTC","abd-mid":"CTC","abd-low":"CTC","pelvis":"CTC","hip-cor":"CT","knee-sag":"PDFS","shoulder-cor":"T2","head-sag":"T1","neck-low":"CTC","pelvis-m":"T2","wrist-cor":"CTB","ankle-sag":"T1","scrotum":"CTC"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
@@ -4938,17 +5221,19 @@ const store = {
 const sevRank = {crit:0, urg:1, rout:2};
 
 /* ===== 利用上の注意（初回のみ） ===== */
-const TERMS_KEY = "ctmri-terms-v1";
+/* 同意した注意事項の版を保存し、注意事項を改定したとき（版を上げたとき）だけ再表示する */
+const TERMS_KEY = "ctmri-terms", TERMS_VER = "v0.8";
 function openTerms(force){
   const m = $("#terms"), boxes = [...m.querySelectorAll(".tchk")], ok = $("#termsOk");
-  boxes.forEach(b => { b.checked = !!force && store.get(TERMS_KEY,false); });
+  const agreed = store.get(TERMS_KEY,"")===TERMS_VER;
+  boxes.forEach(b => { b.checked = !!force && agreed; });
   const upd = () => ok.disabled = !boxes.every(b => b.checked);
   boxes.forEach(b => b.onchange = upd); upd();
-  ok.onclick = () => { store.set(TERMS_KEY, true); m.hidden = true; };
+  ok.onclick = () => { store.set(TERMS_KEY, TERMS_VER); m.hidden = true; };
   m.hidden = false; boxes[0].focus();
 }
 $("#openTerms").onclick = () => openTerms(true);
-if (!store.get(TERMS_KEY,false)) openTerms(false);
+if (store.get(TERMS_KEY,"")!==TERMS_VER) openTerms(false);
 
 /* ===== 表示テーマ ===== */
 function setTheme(t){
@@ -4977,12 +5262,33 @@ const MOD_SHORT = {CT:"単純CT",CTC:"造影CT",CTL:"肺野条件",CTB:"骨条�
 let mod = "すべて";
 const modHit = (v) => mod==="すべて" || (mod==="CT"||mod==="MRI" ? MGRP(v.m)===mod : v.m===mod);
 let region = "すべて", query = "", current = CASES[0].id, viewIdx = 0, showAnn = true, showAnat = false;
+/* ===== 学習ステータス（理解した／要復習）・間違えた問題 ===== */
+let STATUS = store.get("ctmri-status", {});
+let MISSED = new Set(store.get("ctmri-missed", []));
+const STARTER_SET = new Set(STARTER.filter(id => BY_ID[id]));
+function setStatus(id, s){ if (STATUS[id]===s) delete STATUS[id]; else STATUS[id]=s; store.set("ctmri-status", STATUS); }
+const needsReview = c => STATUS[c.id]==="rev" || MISSED.has(c.id);
+let preset = "all";
 function matches(c){
+  if (preset==="starter" && !STARTER_SET.has(c.id)) return false;
+  if (preset==="review" && !needsReview(c)) return false;
+  if (preset==="todo" && STATUS[c.id]==="ok") return false;
   if (region!=="すべて" && c.reg!==region) return false;
   if (!c.v.some(modHit)) return false;
   if (!query) return true;
   const hay = (c.name+" "+(c.alias||"")+" "+c.keys.join(" ")+" "+c.v.map(v=>(v.label||"")+" "+MOD_NAME[v.m]).join(" ")).toLowerCase();
   return query.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+}
+function renderPreset(){
+  const nS = STARTER_SET.size, okS = [...STARTER_SET].filter(id=>STATUS[id]==="ok").length;
+  const nR = CASES.filter(needsReview).length, nT = CASES.filter(c=>STATUS[c.id]!=="ok").length;
+  const b = (k,l,n,cls="") => `<button class="chip ${cls}" aria-pressed="${preset===k}" data-p="${k}">${l}<span class="n">${n}</span></button>`;
+  $("#preset").innerHTML = `<span class="lab" style="width:100%;font-size:.74rem;color:var(--muted)">学習の絞り込み</span>` + b("all","全症例",CASES.length) + b("starter","★まず覚える30選",nS,"star") + b("review","要復習・間違えた",nR) + b("todo","未習得",nT)
+    + (preset==="starter" ? `<span class="prog">30選の進み具合：理解した ${okS} / ${nS}。まずはこの30件を回せば、当直の最低ラインを越えられます。</span>` : "");
+  $("#preset").querySelectorAll("button").forEach(x => x.onclick = () => {
+    preset = x.dataset.p; renderPreset(); renderList();
+    const list = CASES.filter(matches); if (list.length && !list.some(c=>c.id===current)) openCase(list[0].id); else renderDetail();
+  });
 }
 function renderFilters(){
   const regions = ["すべて", ...REGIONS];
@@ -5019,20 +5325,47 @@ function renderList(){
     if (hk !== last && (region==="すべて" || region==="アーチファクト")){ html += `<div class="listhead">${hk}</div>`; last = hk; }
     html += `<button class="caseitem" aria-current="${c.id===current}" data-id="${c.id}">
       <span class="sev-${c.sev}"></span>
-      <span><strong>${c.name}</strong><small>${SEV[c.sev]}${[...new Set(c.v.map(v=>MOD_SHORT[v.m]))].map(t=>`<span class="modtag">${t}</span>`).join("")}</small></span></button>`;
+      <span><strong>${c.name}</strong><small>${STATUS[c.id]==="ok"?`<span class="st ok" title="理解した">✓理解</span>`:""}${needsReview(c)?`<span class="st rev" title="要復習">●復習</span>`:""}${STARTER_SET.has(c.id)&&preset!=="starter"?`<span class="st s30">★30選</span>`:""}${SEV[c.sev]}${[...new Set(c.v.map(v=>MOD_SHORT[v.m]))].map(t=>`<span class="modtag">${t}</span>`).join("")}</small></span></button>`;
   });
   $("#caselist").innerHTML = html || `<p class="hint">該当する症例がありません。キーワードを変えてみてください。</p>`;
   $("#caselist").querySelectorAll(".caseitem").forEach(b => b.onclick = () => { openCase(b.dataset.id); if (innerWidth<860) $("#detail").scrollIntoView({behavior:"smooth"}); });
 }
 $("#q").addEventListener("input", e => { query = e.target.value.trim(); renderList(); });
-function openCase(id){ current = id; const i = BY_ID[id].v.findIndex(modHit); viewIdx = i<0 ? 0 : i; renderList(); renderDetail(); }
+function openCase(id){ if (!matches(BY_ID[id])){ preset="all"; region="すべて"; mod="すべて"; query=""; const q=$("#q"); if(q) q.value=""; renderPreset(); renderFilters(); renderModFilter(); }
+  current = id; const i = BY_ID[id].v.findIndex(modHit); viewIdx = i<0 ? 0 : i; renderList(); renderDetail(); }
 const li = arr => `<ul>${arr.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+/* 鑑別に書かれた名前が収録症例にあればリンクにする */
+const normName = s => s.replace(/（[^）]*）/g,"").replace(/\([^)]*\)/g,"").replace(/[\s　]/g,"");
+const NAME_KEYS = CASES.map(c => ({c, keys:[...new Set([c.name.replace(/[\s　]/g,""), normName(c.name)])].filter(k=>k.length>=2)}));
+function findCaseByName(d, selfId){
+  const raw = d.replace(/[\s　]/g,""), nd = normName(d);
+  let best = null, bestScore = 0;
+  for (const {c,keys} of NAME_KEYS){
+    if (c.id===selfId) continue;
+    for (const k of keys){
+      let sc = 0;
+      if (k===raw) sc = 100; else if (k===nd) sc = 90;
+      else if (nd.length>=4 && k.startsWith(nd)) sc = 60;
+      else if (k.length>=4 && nd.startsWith(k)) sc = 50;
+      if (sc>bestScore){ bestScore = sc; best = c; }
+    }
+  }
+  return best;
+}
+const ddxHtml = c => `<ul>${c.ddx.map(d => { const t = findCaseByName(d, c.id);
+  return `<li>${t ? `<button class="ddxlink" data-go="${t.id}">${d}</button>` : d}</li>`; }).join("")}</ul>`;
 function renderDetail(){
   const c = BY_ID[current], v = c.v[viewIdx];
   const mods = [...new Set(c.v.map(x=>x.m.startsWith("CT")?"CT":"MRI"))].join(" / ");
   $("#detail").innerHTML = `
     <div class="dhead"><h2>${c.name}</h2>
       <span class="tag ${c.sev}">${SEV[c.sev]}</span><span class="tag">${c.reg}</span>${c.cat?`<span class="tag">${c.cat}</span>`:""}<span class="tag">${mods}</span></div>
+    <div class="statusbar">
+      <button class="chip ok" id="stOk" aria-pressed="${STATUS[c.id]==="ok"}">✓ 理解した</button>
+      <button class="chip rev" id="stRev" aria-pressed="${STATUS[c.id]==="rev"}">● 要復習（ブックマーク）</button>
+      ${MISSED.has(c.id) ? `<span class="hint">クイズで間違えた問題があります</span>` : ""}
+      ${STARTER_SET.has(c.id) ? `<span class="s30tag">★まず覚える30選</span>` : ""}
+    </div>
     <div class="dgrid">
       <div class="imgpanel">
         <div class="scanwrap" id="scan">${renderView(v)}</div>
@@ -5051,15 +5384,26 @@ function renderDetail(){
           ${c.keys.length ? `<div class="keychips" style="margin-top:6px">${c.keys.map(k=>`<button class="chip" data-key="${k}">${k}</button>`).join("")}</div>` : ""}</section>
         <section><h3>CT の所見</h3>${li(c.ct)}</section>
         <section><h3>MRI の所見</h3>${li(c.mri)}</section>
-        <section class="tech"><h3>技師のポイント（撮像・表示）</h3>${li(c.tech)}</section>
+        <section class="tech"><h3>技師のポイント（撮像・表示）</h3>${li(c.tech)}
+          ${c.trade ? `<div class="sublist"><h4>対策の副作用（トレードオフ）</h4>${li(c.trade)}</div>` : ""}
+          ${c.redo ? `<div class="sublist"><h4>再撮影・やり直しの目安</h4>${li(c.redo)}</div>` : ""}</section>
         <section class="alert"><h3>見逃し注意・すぐ医師に伝えたい所見</h3>${li(c.rep)}</section>
-        <section><h3>鑑別・まぎらわしいもの</h3>${li(c.ddx)}</section>
+        <section><h3>鑑別・まぎらわしいもの</h3>${ddxHtml(c)}</section>
       </div>
-    </div>`;
+    </div>
+    <div class="casenav">${(() => { const L = CASES.filter(matches), i = L.findIndex(x=>x.id===c.id), pv = i>0?L[i-1]:null, nx = i>=0&&i<L.length-1?L[i+1]:null;
+      return `<button class="btn ghost" id="prevCase" ${pv?"":"disabled"} title="${pv?pv.name:""}">← ${pv?pv.name:"前の症例"}</button><button class="btn ghost" id="nextCase" ${nx?"":"disabled"} title="${nx?nx.name:""}">${nx?nx.name:"次の症例"} →</button>`; })()}</div>`;
   applyLayers();
   $("#tgAnn").onclick = () => { showAnn = !showAnn; $("#tgAnn").setAttribute("aria-pressed", showAnn); applyLayers(); };
   $("#tgAnat").onclick = () => { showAnat = !showAnat; $("#tgAnat").setAttribute("aria-pressed", showAnat); applyLayers(); };
   $("#detail").querySelectorAll(".imgtools .chip").forEach(b => b.onclick = () => { viewIdx = +b.dataset.i; renderDetail(); });
+  const nav = id => { openCase(id); $("#detail").scrollIntoView({behavior:"smooth", block:"start"}); };
+  $("#detail").querySelectorAll(".ddxlink").forEach(b => b.onclick = () => nav(b.dataset.go));
+  { const L = CASES.filter(matches), i = L.findIndex(x=>x.id===c.id);
+    if (i>0) $("#prevCase").onclick = () => nav(L[i-1].id);
+    if (i>=0 && i<L.length-1) $("#nextCase").onclick = () => nav(L[i+1].id); }
+  $("#stOk").onclick = () => { setStatus(c.id,"ok"); if (STATUS[c.id]==="ok") { MISSED.delete(c.id); store.set("ctmri-missed",[...MISSED]); } renderPreset(); renderList(); renderDetail(); };
+  $("#stRev").onclick = () => { setStatus(c.id,"rev"); renderPreset(); renderList(); renderDetail(); };
   $("#detail").querySelectorAll(".keychips .chip").forEach(b => b.onclick = () => { selSym = new Set([b.dataset.key]); renderSymptom(); showView("symptom"); });
 }
 function applyLayers(){ const s = $("#scan svg"); s.classList.toggle("show-ann", showAnn); s.classList.toggle("show-anat", showAnat); }
@@ -5095,10 +5439,17 @@ function renderSymptom(){
 /* ===== クイズ ===== */
 const QTYPES = {img:"画像 → 疾患", sym:"症状 → 疾患", anat:"解剖", tech:"撮像のポイント"};
 let qTypes = new Set(store.get("ctmri-qtypes", ["img","sym","anat","tech"])), qRegion = "すべて";
+const SCOPES = {all:"すべての症例", starter:"★まず覚える30選", review:"要復習・間違えた問題だけ"};
+let qScope = "all";
+const inScope = c => qScope==="all" || (qScope==="starter" ? STARTER_SET.has(c.id) : needsReview(c));
+const scopeHtml = () => `<fieldset><legend>出題する症例</legend><div class="filters">${Object.entries(SCOPES).map(([k,l])=>`<button class="chip" aria-pressed="${qScope===k}" data-s="${k}">${l}${k==="review"?`<span class="n">${CASES.filter(needsReview).length}</span>`:""}</button>`).join("")}</div></fieldset>`;
+function bindScope(el, mode){ el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { qScope = b.dataset.s; renderSetup(); renderRSetup(); startQuiz(mode); }); }
 function renderSetup(){
   $("#qsetup").innerHTML = `
     <fieldset><legend>出題の種類</legend><div class="filters">${Object.entries(QTYPES).map(([k,l])=>`<button class="chip" aria-pressed="${qTypes.has(k)}" data-t="${k}">${l}</button>`).join("")}</div></fieldset>
-    <fieldset><legend>範囲</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===qRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>`;
+    <fieldset><legend>範囲</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===qRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>
+    ${scopeHtml()}`;
+  bindScope($("#qsetup"), "quiz");
   $("#qsetup").querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
     const t = b.dataset.t; if (qTypes.has(t) && qTypes.size>1) qTypes.delete(t); else qTypes.add(t);
     store.set("ctmri-qtypes",[...qTypes]); renderSetup(); startQuiz("quiz"); });
@@ -5126,7 +5477,8 @@ function pointQ(c){
 }
 let rRegion = "すべて";
 function renderRSetup(){
-  $("#rsetup").innerHTML = `<fieldset><legend>範囲（対応 ${CASES.filter(c=>c.repQ).length} 問・伝えるポイント ${Object.keys(PT).length} 問から 10 問）</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===rRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>`;
+  $("#rsetup").innerHTML = `<fieldset><legend>範囲（対応 ${CASES.filter(c=>c.repQ).length} 問・伝えるポイント ${Object.keys(PT).length} 問から 10 問）</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===rRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>${scopeHtml()}`;
+  bindScope($("#rsetup"), "report");
   $("#rsetup").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { rRegion = b.dataset.r; renderRSetup(); startQuiz("report"); });
 }
 function pickOthers(c, pool, n=3){
@@ -5136,13 +5488,13 @@ function pickOthers(c, pool, n=3){
 }
 function buildPool(mode){
   if (mode==="report"){
-    const inR = c => rRegion==="すべて" || c.reg===rRegion;
+    const inR = c => (rRegion==="すべて" || c.reg===rRegion) && inScope(c);
     const act = CASES.filter(c=>c.repQ && inR(c)).map(c => ({kind:"緊急所見への対応", c, img:renderView(c.v[0]), ann:true, ...repDiversify(c)}));
     const pts = CASES.filter(c=>PT[c.id] && inR(c)).map(c => pointQ(c));
     return shuffle([...shuffle(act).slice(0,6), ...shuffle(pts).slice(0,4)]).slice(0,10);
   }
   const pool = [], dz = CASES.filter(c => c.reg!=="アーチファクト");
-  const inR = c => qRegion==="すべて" || c.reg===qRegion;
+  const inR = c => (qRegion==="すべて" || c.reg===qRegion) && inScope(c);
   if (qTypes.has("img")) dz.filter(inR).forEach(c => {
     const opts = shuffle([c.name, ...pickOthers(c, dz).map(o=>o.name)]);
     pool.push({kind:QTYPES.img, c, img:renderView(c.v[0]), ann:false, q:"この模式図で最も考えられる疾患は？", opts, a:opts.indexOf(c.name), exp:c.v[0].cap});
@@ -5152,8 +5504,8 @@ function buildPool(mode){
     pool.push({kind:QTYPES.sym, c, img:null, stem:c.sx.join(" ／ "), q:"この症状・背景から最も考えたい疾患は？", opts, a:opts.indexOf(c.name),
       exp:`${c.name}の典型像です。画像では「${c.ct[0]}」などを確認します。`});
   });
-  if (qTypes.has("anat")){
-    const regTpl = {"頭部":["head-vent","head-base","head-post","head-sag"],"頭頸部":["face-orbit","face-max","neck","neck-low"],"脊椎":["spine-l","spine-c"],"胸部":["chest","chest-heart","chest-lung"],"腹部・骨盤":["abd-upper","abd-kidney","abd-mid","abd-low","pelvis","pelvis-m"],"骨・関節":["hip-cor","knee-sag","shoulder-cor","wrist-cor","ankle-sag"]};
+  if (qTypes.has("anat") && qScope==="all"){
+    const regTpl = {"頭部":["head-vent","head-base","head-post","head-sag"],"頭頸部":["face-orbit","face-max","neck","neck-low"],"脊椎":["spine-l","spine-c"],"胸部":["chest","chest-heart","chest-lung"],"腹部・骨盤":["abd-upper","abd-kidney","abd-mid","abd-low","pelvis","pelvis-m","scrotum"],"骨・関節":["hip-cor","knee-sag","shoulder-cor","wrist-cor","ankle-sag"]};
     const tpls = qRegion==="すべて" ? Object.keys(TPL_MOD) : regTpl[qRegion];
     tpls.forEach(t => { const an = anatOf(t); shuffle(an.map((_,i)=>i)).slice(0,3).forEach(i => {
       const name = an[i][4], others = shuffle(an.filter((_,j)=>j!==i).map(x=>x[4])).slice(0,3), opts = shuffle([name,...others]);
@@ -5172,7 +5524,7 @@ function startQuiz(mode){
 const rootOf = mode => $(`#${mode==="quiz"?"quiz":"report"}-root`);
 function renderQ(mode){
   const st = quizState[mode], root = rootOf(mode);
-  if (!st.qs.length){ root.innerHTML = `<p class="hint">この条件では出題できる問題がありません。種類か範囲を変えてください。</p>`; return; }
+  if (!st.qs.length){ root.innerHTML = `<p class="hint">${qScope==="review" ? "要復習・間違えた問題はまだありません。図鑑の「要復習」ボタンを押すか、クイズで間違えた症例がここに集まります。" : "この条件では出題できる問題がありません。種類か範囲を変えてください。"}</p>`; return; }
   if (st.i >= st.qs.length) return renderResult(mode);
   const q = st.qs[st.i];
   root.innerHTML = `
@@ -5195,6 +5547,7 @@ function renderQ(mode){
 function answer(mode, i){
   const st = quizState[mode], q = st.qs[st.i], root = rootOf(mode);
   const ok = i===q.a; if (ok) st.score++; else st.wrong.push(q);
+  if (q.c){ if (!ok) MISSED.add(q.c.id); else if (qScope==="review") MISSED.delete(q.c.id); store.set("ctmri-missed",[...MISSED]); renderPreset(); }
   root.querySelectorAll(".opt").forEach((b,j) => { b.disabled = true; if (j===q.a) b.classList.add("correct"); else if (j===i) b.classList.add("wrong"); });
   if (q.anatAfter){ $(`#${mode}-img`).innerHTML = q.anatAfter; $(`#${mode}-img svg`).classList.add("show-anat"); }
   else if (q.img) root.querySelector("svg").classList.add("show-ann");
@@ -5221,7 +5574,7 @@ function renderResult(mode){
   root.querySelectorAll("a[data-id]").forEach(a => a.onclick = e => { e.preventDefault(); openCase(a.dataset.id); showView("atlas"); });
 }
 
-renderFilters(); renderModFilter(); renderList(); renderDetail(); renderSymptom(); renderSetup(); renderRSetup();
+renderPreset(); renderFilters(); renderModFilter(); renderList(); renderDetail(); renderSymptom(); renderSetup(); renderRSetup();
 </script>
 <script>
 if ("serviceWorker" in navigator && location.protocol === "https:") {

@@ -54,9 +54,22 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-header.top{padding-top:max(16px,env(safe-area-inset-top));display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px clamp(16px,3vw,32px);border-bottom:1px solid var(--line);background:var(--panel)}
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px clamp(16px,3vw,32px);border-bottom:1px solid var(--line);background:var(--panel);padding-top:max(16px,env(safe-area-inset-top))}
 .brand h1{font-size:1.3rem}
 .brand p{margin:0;color:var(--muted);font-size:.82rem}
+.brand p.scope{font-size:.74rem;max-width:62ch;margin-top:2px}
+.subtle-note{font-size:.76rem;margin:8px 0 0;padding:7px 10px;border-radius:6px;border:1px solid var(--line);color:var(--muted);line-height:1.6}
+.subtle-note.strong{border-color:var(--urg);color:var(--ink);background:color-mix(in srgb,var(--urg) 10%,var(--panel))}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font-size:inherit}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-bg[hidden]{display:none}
+.modal{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:620px;width:100%;max-height:calc(100% - 32px);overflow:auto;padding:22px}
+.modal h2{font-size:1.2rem;margin-bottom:8px}
+.modal p{font-size:.88rem;color:var(--muted);margin:0 0 12px}
+.modal label{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;font-size:.9rem;line-height:1.6;cursor:pointer}
+.modal label b{display:block}
+.modal input[type=checkbox]{width:18px;height:18px;margin-top:3px}
+.modal .btn[disabled]{opacity:.45;cursor:not-allowed}
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
 nav.tabs button{border:1px solid var(--line);background:transparent;padding:6px 14px;border-radius:999px;font-size:.88rem}
 nav.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
@@ -183,7 +196,8 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 <header class="top">
   <div class="brand">
     <h1>CT・MRI 救急症例ノート</h1>
-    <p>新人診療放射線技師のための症例学習（v0.5・200症例）</p>
+    <p>新人診療放射線技師のための症例学習（v0.6・211症例）</p>
+    <p class="scope">救急疾患に加え、救急撮影で偶然見つかる重要所見（偶発腫）や鑑別疾患も収録しています。緊急度（超緊急・緊急・待機的）を見分ける練習にも使ってください。</p>
   </div>
   <div class="topright">
   <div class="themesw" role="group" aria-label="表示テーマ">
@@ -232,7 +246,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 
   <section class="view" id="view-report" hidden>
     <div class="quiz">
-      <p class="intro">撮影中・撮影直後に気づいた所見に対して、技師としてどう動くかを考える練習です。対応の最終判断は施設のルールと医師の指示に従ってください。</p>
+      <p class="intro">撮影中・撮影直後に気づいた所見に対して、技師としてどう動くか（緊急か待機的か）と、医師に何を伝えるかを考える練習です。対応の最終判断は施設のルールと医師の指示に従ってください。</p>
       <div class="qsetup" id="rsetup"></div>
       <div id="report-root"></div>
     </div>
@@ -240,10 +254,23 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 </main>
 
 <footer>
-  画像はすべて学習用に単純化した模式図で、実際の濃度・形態・断面とは異なります（解剖は各テンプレートの代表的な構造のみ）。内容は教育目的の一般的な知識で、撮像条件・ウィンドウ値は目安です。各施設のプロトコルと医師の判断を優先してください。
+  ※本アプリは新人診療放射線技師の自己学習・教育専用ツールです（医療機器ではありません）。画像はすべて学習用に単純化した模式図であり、実際の濃度・形態・断面とは異なります。実際の検査・撮像条件・ウィンドウ設定・緊急時の報告判断は、必ず医師の指示および所属施設のプロトコルを最優先してください。また、検索欄等に患者の個人情報を入力しないでください。
+  <button class="linkbtn" id="openTerms">利用上の注意を表示する</button>
 </footer>
 
-<script>/* templates.js */
+<div class="modal-bg" id="terms" hidden role="dialog" aria-modal="true" aria-labelledby="termsTitle">
+  <div class="modal">
+    <h2 id="termsTitle">利用上の注意</h2>
+    <p>学習を始める前に、次の4点を確認してください。すべてにチェックすると始められます。</p>
+    <label><input type="checkbox" class="tchk"><span><b>学習専用・非医療機器</b>診断や治療方針の決定、読影補助には使用しません。</span></label>
+    <label><input type="checkbox" class="tchk"><span><b>施設プロトコルと医師指示の最優先</b>本アプリの記載だけを根拠に、撮像条件や造影プロトコルを独断で変更しません。</span></label>
+    <label><input type="checkbox" class="tchk"><span><b>緊急所見への即時対応</b>現場で緊急所見を疑ったときは、本アプリでの確認に時間を使わず、直ちに施設の報告ルールに従います。</span></label>
+    <label><input type="checkbox" class="tchk"><span><b>MRI・造影・被ばくの安全管理</b>体内金属の確認や造影剤の禁忌確認は、必ず所属施設の最新のチェックリストに従います。</span></label>
+    <div class="actions"><button class="btn" id="termsOk" disabled>確認して学習を始める</button></div>
+  </div>
+</div>
+
+<script>
 /* 模式図テンプレート v0.5
    各テンプレートは (p, o) => {under, over, anat} を返す。
    p: 撮像条件ごとの色（PAL）＋ p.m（撮像条件）, p.ct（CTか）, p.cect（造影CTか）。o: オプション。
@@ -1049,12 +1076,12 @@ function renderView(view, opts={}){
 function anatOf(tplName){ return TPL[tplName].draw(palFor("CT"),{}).anat; }
 
 </script>
-<script>/* data-core.js */
+<script>
 /* 症例データ共通 */
 const CASES = [];
 const C = c => CASES.push(c);
 const W = {
-  brain:"WL 40 / WW 80前後（脳条件）", stroke:"WL 35 / WW 35前後（脳梗塞用の狭いウィンドウ）", sub:"WL 70前後 / WW 150〜250（硬膜下ウィンドウの目安）",
+  brain:"WL 40 / WW 80前後（脳条件）", stroke:"WL 35 / WW 35〜40前後（または施設推奨の脳梗塞ウィンドウ）", sub:"WL 70前後 / WW 150〜250（硬膜下ウィンドウの目安）",
   bone:"WL 500 / WW 2000前後（骨条件）", med:"WL 40 / WW 350〜400（縦隔・軟部条件）", lung:"WL -600 / WW 1500前後（肺野条件）",
   abd:"WL 40 / WW 350前後（腹部条件）", pa:"WL 100 / WW 600〜700（肺動脈の目安）", mri:"MRI（模式）"
 };
@@ -1072,7 +1099,7 @@ const SYMPTOM_GROUPS = [
 ];
 
 </script>
-<script>/* data-head.js */
+<script>
 /* 頭部・頭頸部 */
 const MCA = "M150 70 Q205 95 200 160 Q172 176 148 150 Q140 112 150 70Z";
 const SDH_RING = [[120,120,84,98],[110,120,76,98]];
@@ -1207,7 +1234,7 @@ C({id:"edh", name:"急性硬膜外血腫", reg:"頭部", sev:"crit", alias:"EDH 
      {tpl:"head-vent",m:"CTB",wl:W.bone,cap:"骨条件で側頭骨の骨折線（黒い線）を確認。中硬膜動脈の損傷と関係します。",
       les:`<path d="M201 104 L212 112" stroke="#000" stroke-width="2.4"/>`, ann:[[206,108,234,60,"骨折線"]]}],
   sx:["頭部打撲後、いったん意識が戻る（意識清明期）あとに急速に悪化することがある","頭痛、嘔吐、瞳孔不同"],
-  ct:["凸レンズ型の高吸収（縫合線を越えない）","側頭骨骨折を伴いやすい（中硬膜動脈損傷）","血腫内の低吸収混在は活動性出血を示唆（swirl sign）"],
+  ct:["凸レンズ型の高吸収（原則として縫合線を越えないが、静脈洞損傷による静脈性の硬膜外血腫では越えることもある）","側頭骨骨折を伴いやすい（中硬膜動脈損傷）","血腫内の低吸収混在は活動性出血を示唆（swirl sign）"],
   mri:["急性期の評価は CT が基本"],
   tech:["骨条件・3D 再構成で骨折線を確認","意識清明でも急変しうるので撮影中も観察を続ける"],
   rep:["凸レンズ型血腫、正中偏位","血腫内の低吸収混在（swirl sign）"],
@@ -1468,7 +1495,7 @@ C({id:"epiglottitis", name:"急性喉頭蓋炎", reg:"頭頸部", sev:"crit", al
 });
 
 </script>
-<script>/* data-spine-msk.js */
+<script>
 /* 脊椎・骨関節・アーチファクト */
 
 C({id:"lhnp", name:"腰椎椎間板ヘルニア", reg:"脊椎", sev:"rout", alias:"ヘルニア 坐骨神経痛 L4/5",
@@ -1757,7 +1784,7 @@ C({id:"art-alias", name:"折り返しアーチファクト（MRI）", reg:"ア�
       les:`<path d="M70 6 Q120 34 170 6" stroke="#9a9a9a" stroke-width="5" fill="none" opacity="0.7"/><path d="M84 10 Q120 26 156 10" stroke="#6a6a6a" stroke-width="4" fill="none" opacity="0.7"/>`,
       ann:[[120,20,234,40,"折り返した後頭部"]]}],
   sx:["FOV を小さくしたとき、腕・肩・腹部などが範囲外にはみ出したとき"],
-  ct:["CT では生じない"],
+  ct:["MRI 特有の現象（CT では折り返しは起きないが、FOV からはみ出すとトランケーション〈打ち切り〉アーチファクトが生じる）"],
   mri:["位相エンコード方向に、範囲外の構造が反対側に重なる"],
   tech:["FOV を広げる、位相方向オーバーサンプリング（no phase wrap）","位相方向を体の短い方向に設定","範囲外の信号を抑える（飽和パルス、コイル選択）"],
   rep:["（通常は報告不要）"],
@@ -1765,7 +1792,7 @@ C({id:"art-alias", name:"折り返しアーチファクト（MRI）", reg:"ア�
 });
 
 </script>
-<script>/* data-chest.js */
+<script>
 /* 胸部 */
 const EFF_R = "M27 126 Q30 170 70 180 Q96 180 110 166 Q80 166 56 156 Q36 146 30 120Z";
 const EFF_L = mirrorX(EFF_R);
@@ -1825,11 +1852,11 @@ C({id:"pe", name:"急性肺血栓塞栓症", reg:"胸部", sev:"crit", alias:"PE
   sx:["突然の呼吸困難、胸痛、頻呼吸、頻脈、失神","低酸素血症","リスク：長期臥床、手術後、悪性腫瘍、下肢静脈血栓（DVT）、経口避妊薬など"],
   ct:["肺動脈内の造影欠損（急性期は血管中心性、辺縁が鋭角）","騎乗血栓（主肺動脈分岐部にまたがる）","右心負荷：右室拡大（RV/LV > 1.0）、中隔の左室側偏位、下大静脈への造影剤逆流","肺梗塞（胸膜に接する楔状影）"],
   mri:["急性期の評価は CT が第一選択"],
-  tech:["肺動脈相のタイミングが命：主肺動脈に ROI を置いたボーラストラッキングなど","深吸気で強くいきむと下大静脈から非造影血が流入し、偽の造影不良が起こりうる → 軽い吸気で息止め","DVT 評価のため下肢静脈相を追加することがある（施設プロトコルに従う）","呼吸困難の患者は息止めが難しい：短い撮影時間・声かけの工夫"],
+  tech:["肺動脈相のタイミングが命：主肺動脈に ROI を置いたボーラストラッキングなど","深い吸気で胸腔内圧が急に下がると下大静脈から非造影血が流入し、偽の造影不良（transient interruption of contrast）が起こりうる。強いいきみ（バルサルバ）も静脈還流を妨げて造影不良の原因になる → 軽い吸気で息止め","DVT 評価のため下肢静脈相を追加することがある（施設プロトコルに従う）","呼吸困難の患者は息止めが難しい：短い撮影時間・声かけの工夫"],
   rep:["騎乗血栓、主肺動脈〜葉動脈の大きな欠損","右心負荷所見（RV/LV > 1）","撮影中の SpO2 低下や意識の変化"],
   ddx:["造影タイミング不良・呼吸による偽の欠損","肺動脈肉腫","急性冠症候群、大動脈解離"],
-  techQ:{q:"肺動脈CTAで偽の造影不良（transient interruption of contrast）の原因になりうる息止め方法は？",opts:["深く吸ってから強くいきむ（バルサルバ）","軽く吸って止める","息を吐いた状態で止める","短時間の撮影で浅く息止めする"],a:0,
-    exp:"強いいきみで胸腔内圧が変わると、下大静脈からの非造影血が右心系に流れ込み、肺動脈の造影が一時的に薄くなることがあります。"},
+  techQ:{q:"肺動脈CTAで偽の造影不良（transient interruption of contrast など）の原因になりうる息止めは？",opts:["急に深く息を吸い込む、または強くいきむ（バルサルバ）","軽く吸って止める","撮影前に呼吸練習をして、浅い吸気で止める","息止めが難しい患者では撮影時間を短くする"],a:0,
+    exp:"深い吸気で胸腔内圧が急激に下がると下大静脈から非造影血が流入し（TIC）、強いいきみ（バルサルバ）では静脈還流が妨げられ、いずれも造影不良の原因になります。軽い吸気での息止めが有効です。"},
   repQ:{q:"肺動脈CTAで主肺動脈分岐部にまたがる造影欠損と右室拡大（RV/LV > 1）を認めた。最も適切な対応は？",opts:["騎乗血栓と右心負荷として、急変に備えつつ直ちに医師へ伝える","下肢静脈相まですべて撮り終えてから伝える","偽の欠損の可能性が高いので再撮影する","患者を歩いて病棟に戻す"],a:0,
     exp:"右心負荷を伴う広範な肺塞栓はショックに移行しうるため、速やかな共有と患者の安静・観察が必要です。"}
 });
@@ -2045,7 +2072,7 @@ C({id:"empyema", name:"膿胸", reg:"胸部", sev:"urg", alias:"膿胸 split ple
 });
 
 </script>
-<script>/* data-abd.js */
+<script>
 /* 腹部・骨盤 */
 const FREE_AIR = `<path d="M44 84 Q88 54 132 55 Q96 62 56 92Z" fill="#030303"/><circle cx="118" cy="66" r="3" fill="#030303"/><circle cx="125" cy="72" r="2.4" fill="#030303"/><circle cx="112" cy="72" r="2" fill="#030303"/>`;
 const dots = (arr, r, f) => arr.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`).join("");
@@ -2104,7 +2131,7 @@ C({id:"appendicitis", name:"急性虫垂炎", reg:"腹部・骨盤", sev:"urg", 
       les:`<ellipse cx="80" cy="134" rx="18" ry="22" fill="#4e4e4e"/><g transform="rotate(-25 78 134)"><ellipse cx="78" cy="136" rx="7" ry="14" fill="{fluid}" stroke="#d0d0d0" stroke-width="2.5"/></g><circle cx="72" cy="124" r="3" fill="#fff"/>`,
       ann:[[80,138,6,150,"腫大した虫垂"],[72,124,6,80,"糞石"],[94,140,234,170,"周囲脂肪の毛羽立ち"]]}],
   sx:["心窩部痛から右下腹部痛へ移動","食欲低下、嘔気、発熱"],
-  ct:["虫垂の腫大（径 6mm 超）、壁の肥厚・造影","糞石、周囲の脂肪織濃度上昇","穿孔：虫垂外の空気・膿瘍、壁の欠損"],
+  ct:["虫垂の腫大（径 6mm 超、かつ壁肥厚・造影効果や周囲脂肪織濃度上昇を伴う）。正常でも便やガスで 6〜7mm になることがあり、径だけで判断しない","糞石、周囲の脂肪織濃度上昇","穿孔：虫垂外の空気・膿瘍、壁の欠損"],
   mri:["妊婦では MRI が使われる"],
   tech:["冠状断再構成で虫垂の全長を追う","若年者・妊娠可能年齢の女性は被ばく・妊娠の確認を確実に"],
   rep:["穿孔・膿瘍形成"],
@@ -2454,7 +2481,7 @@ C({id:"fournier", name:"壊死性軟部組織感染症（フルニエ壊疽）",
 });
 
 </script>
-<script>/* data-mri.js */
+<script>
 /* MRI の模式図の追加（CT のみだった症例など） */
 function addV(id, view){ const c = CASES.find(x=>x.id===id); if (c) c.v.push(view); }
 const MR_PHR = "M110 142 Q100 152 98 170 L105 170 Q107 156 115 146Z";
@@ -2551,7 +2578,7 @@ addV("ovarian-torsion",{tpl:"pelvis",m:"T2",wl:"T2強調像",cap:"腫大した�
   ann:[[94,128,6,100,"浮腫状に腫大した卵巣"],[110,138,6,170,"ねじれた茎"]]});
 
 </script>
-<script>/* data-v05-a.js */
+<script>
 /* v0.5 追加症例（1）頭部・頭頸部・脊椎
    QQ(問題, 正解, [誤答3], 解説) で撮像ポイント問題、RR(問題, 正解, 解説, [誤答3]) で緊急所見問題を作る。 */
 const V5_URG = ["撮影をすべて終えてから報告書にまとめて伝える","よくある所見なので特に伝えない","患者さんに疑われる病名を説明する"];
@@ -2790,7 +2817,7 @@ C({id:"hie", name:"低酸素性虚血性脳症", reg:"頭部", sev:"crit", alias
 
 C({id:"nph", name:"特発性正常圧水頭症", reg:"頭部", sev:"rout", alias:"iNPH DESH 歩行障害 認知症 尿失禁 シャント",
   keys:["歩行障害","異常行動・記憶障害","排尿・排便障害","高齢者"],
-  v:[{tpl:"head-vent",m:"CT",wl:W.brain,cap:"側脳室が拡大し、シルビウス裂も広いのに、頭頂部の脳溝は狭い（DESH：くも膜下腔の不均衡）。急性水頭症のような脳室周囲の浮腫はありません。",
+  v:[{tpl:"head-vent",m:"CT",wl:W.brain,cap:"側脳室が拡大し、シルビウス裂も広いのに、頭頂部の脳溝は狭い（DESH：くも膜下腔の不均衡）。脳室周囲に慢性虚血性の白質病変を伴うことはありますが、急性水頭症のような急激な脳圧亢進所見（脳溝のびまん性消失など）とは異なります。",
       les:`<path d="M117 74 Q90 84 92 110 L116 108 Q108 92 117 80Z" fill="{csf}"/><path d="${mirrorX("M117 74 Q90 84 92 110 L116 108 Q108 92 117 80Z")}" fill="{csf}"/><rect x="116" y="110" width="8" height="28" fill="{csf}"/><path d="M52 104 Q68 110 72 118 Q68 128 52 134 Q58 118 52 104Z" fill="{csf}"/><path d="${mirrorX("M52 104 Q68 110 72 118 Q68 128 52 134 Q58 118 52 104Z")}" fill="{csf}"/>`,
       ann:[[104,94,6,40,"拡大した側脳室"],[60,118,6,140,"広いシルビウス裂"],[120,124,234,124,"拡大した第3脳室"]]}],
   sx:["歩行障害（小刻み・すり足・開脚）、認知機能低下、尿失禁","高齢者。シャント手術で改善することがある"],
@@ -3147,7 +3174,7 @@ C({id:"syrinx", name:"脊髄空洞症", reg:"脊椎", sev:"rout", alias:"脊髄�
 });
 
 </script>
-<script>/* data-v05-b.js */
+<script>
 /* v0.5 追加症例（2）胸部・骨関節 */
 const EFF_R5 = "M27 126 Q30 170 70 180 Q96 180 110 166 Q80 166 56 156 Q36 146 30 120Z";
 
@@ -3550,7 +3577,7 @@ C({id:"patella-fx", name:"膝蓋骨骨折", reg:"骨・関節", sev:"urg", alias
 });
 
 </script>
-<script>/* data-v05-c.js */
+<script>
 /* v0.5 追加症例（3）腹部・骨盤 */
 const KIDL = (fill, extra="") => `<g transform="rotate(25 176 154)"><ellipse cx="176" cy="154" rx="17" ry="24" fill="${fill}"/>${extra}</g>`;
 const KIDR = (fill, extra="") => `<g transform="rotate(-25 64 154)"><ellipse cx="64" cy="154" rx="17" ry="24" fill="${fill}"/>${extra}</g>`;
@@ -4102,7 +4129,255 @@ C({id:"smv-thrombosis", name:"上腸間膜静脈血栓症", reg:"腹部・骨盤
 });
 
 </script>
-<script>/* data-quiz.js */
+<script>
+/* v0.6 追加症例（専門医レビューで指摘された不足項目）と、
+   緊急所見トレーニング用の「医師に伝える具体的なポイント」問題（pointQ）、
+   模式図で特に強調している症例の印（subtle）。 */
+const MCA6 = "M150 70 Q205 95 200 160 Q172 176 148 150 Q140 112 150 70Z";
+
+/* ================= 追加症例 ================= */
+C({id:"hemorrhagic-transformation", name:"出血性梗塞（梗塞後の出血性変化）", reg:"頭部", sev:"crit", alias:"出血性変化 rt-PA後 血栓回収後 造影剤の染まり デュアルエナジー",
+  keys:["片麻痺・脱力","意識障害","頭痛","嘔吐・嘔気","抗凝固薬の内服","心房細動・心疾患"],
+  v:[{tpl:"head-vent",m:"CT",wl:W.brain,cap:"左中大脳動脈領域の梗塞（低吸収）の中に、点状〜斑状の高吸収（出血）。rt-PA 投与後や血栓回収後のフォロー CT で確認します。",
+      les:`<path d="${MCA6}" fill="#6a6a6a"/>${dotsF([[170,104],[178,116],[166,126],[184,134],[172,142]],3.2,"{blood}")}<ellipse cx="176" cy="122" rx="8" ry="6" fill="{blood}" opacity="0.85"/>`,
+      ann:[[176,122,234,90,"梗塞内の出血（高吸収）"],[150,80,234,40,"梗塞（低吸収）"]]},
+     {tpl:"head-vent",m:"CT",label:"血栓回収直後の CT",wl:W.brain,cap:"血栓回収直後の高吸収は、出血だけでなく血管外に残った造影剤の染まりのこともあります。デュアルエナジー CT のヨード画像や、24 時間後の再検査で区別します。",
+      les:`<path d="${MCA6}" fill="#727272"/><path d="${mirrorX("M82 98 Q71 118 82 141 Q90 120 82 98Z")}" fill="#d0d0d0"/>`,
+      ann:[[158,118,234,90,"被殻の高吸収（出血か造影剤か）"]]}],
+  sx:["脳梗塞の治療（rt-PA・血栓回収）後、または心原性塞栓の数日後に起こりやすい","頭痛・嘔吐・意識レベル低下・麻痺の悪化（症候性）、無症状のことも"],
+  ct:["梗塞内の点状出血（出血性梗塞）から、占拠性の血腫まで","血栓回収直後の高吸収：出血と造影剤の染まり（血管外漏出した造影剤）の区別が重要","デュアルエナジー CT（ヨード画像・仮想単純画像）で区別できる"],
+  mri:["T2*/SWI で出血を鋭敏に描出"],
+  tech:["治療後のフォロー CT は撮影時刻と治療からの経過時間を記録","デュアルエナジー CT がある施設では、ヨード画像・仮想単純画像の作成をプロトコルに含める","血栓回収後の高吸収は、技師が「出血」と断定せず、所見として医師へ伝える"],
+  rep:["占拠性の血腫・正中偏位（症候性出血）","治療後の新たな高吸収（出血か造影剤かの判断が必要）"],
+  ddx:["造影剤の染まり（血管外漏出）","高血圧性脳出血","石灰化"],
+  techQ:QQ("血栓回収療法の直後の CT で梗塞部に高吸収があるとき、出血と造影剤の染まりを区別するのに役立つのは？","デュアルエナジー CT のヨード画像・仮想単純画像（または時間をおいた再検査）",["肺野条件で観察する","スライス厚を厚くする","骨条件で観察する"],"造影剤はヨードを含むため、ヨード画像で区別できます。造影剤の染まりは時間とともに消えます。"),
+  repQ:RR("rt-PA 投与後に意識が低下した患者の CT で、梗塞内に血腫が出現し正中偏位がある。対応は？","症候性の出血として直ちに医師へ伝える","抗血栓療法の中止・中和や手術の判断が必要です。")
+});
+
+C({id:"hypoglycemia", name:"低血糖脳症", reg:"頭部", sev:"crit", alias:"低血糖 DWI 内包後脚 脳梁膨大部 糖尿病",
+  keys:["意識障害","片麻痺・脱力","けいれん","異常行動・記憶障害","免疫低下・糖尿病"],
+  v:[{tpl:"head-vent",m:"DWI",wl:"DWI（b=1000）",cap:"両側の内包後脚と脳梁膨大部に DWI 高信号。脳梗塞のように見えますが、血糖を補正すると消えることがあります。",
+      les:`<ellipse cx="97" cy="126" rx="3" ry="8" fill="#e6e6e6"/><ellipse cx="143" cy="126" rx="3" ry="8" fill="#e6e6e6"/><ellipse cx="120" cy="150" rx="9" ry="3.4" fill="#e6e6e6"/>`,
+      ann:[[97,126,6,120,"内包後脚の高信号（両側）"],[120,150,234,190,"脳梁膨大部"]]}],
+  sx:["意識障害・片麻痺・けいれん（脳卒中とまぎらわしい）","糖尿病の治療中（インスリン・SU 薬）、アルコール、肝不全、敗血症"],
+  ct:["多くは正常"],
+  mri:["DWI：内包後脚・脳梁膨大部・皮質・基底核の高信号（両側性が多い）","低酸素脳症と異なり、視床・小脳は保たれやすい"],
+  tech:["意識障害の患者では、撮影前に血糖値が測定されているかを確認・共有する（低血糖なら治療が最優先）","片麻痺でも脳梗塞と決めつけない"],
+  rep:["DWI 高信号の分布（血糖値の情報とあわせて）"],
+  ddx:["急性期脳梗塞","低酸素脳症","Wernicke 脳症"],
+  techQ:QQ("意識障害・片麻痺で脳卒中が疑われる患者の撮影前に、確認・共有しておきたい検査値は？","血糖値",["身長","視力","血液型だけ"],"低血糖は脳卒中とまぎらわしい症状を起こし、治療（ブドウ糖投与）が最優先です。"),
+  repQ:RR("片麻痺の患者の MRI で、両側の内包後脚と脳梁膨大部に DWI 高信号がある。血糖値はまだ確認されていない。対応は？","低血糖脳症の可能性もあるため、血糖値の確認を含めて直ちに医師へ伝える","低血糖なら一刻も早い補正で回復が期待できます。")
+});
+
+C({id:"davf", name:"硬膜動静脈瘻", reg:"頭部", sev:"urg", alias:"dAVF 拍動性耳鳴 横静脈洞 S状静脈洞 皮質静脈逆流 高齢者の脳出血",
+  keys:["耳の痛み・耳後部の腫れ","頭痛","異常行動・記憶障害","けいれん","視覚異常・複視"],
+  v:[{tpl:"head-vent",m:"T2",wl:"T2強調像",cap:"左後頭〜側頭部の脳表に、拡張した皮質静脈の flow void（静脈への逆流）と、周囲白質の高信号（静脈うっ血）。",
+      les:`<path d="M176 120 Q192 140 186 170 Q176 192 156 206 M168 132 Q182 150 172 172" stroke="#0a0a0a" stroke-width="3" fill="none"/><ellipse cx="160" cy="160" rx="18" ry="16" fill="#9a9a9a" opacity="0.7"/>`,
+      ann:[[186,160,234,150,"拡張した皮質静脈（flow void）"],[160,160,234,206,"静脈うっ血による浮腫"]]}],
+  sx:["拍動性の耳鳴り（心拍に合わせてザーザー鳴る）","皮質静脈への逆流があると、脳出血・けいれん・認知機能低下","高齢者の脳出血の原因のひとつ"],
+  ct:["脳出血、静脈うっ血による低吸収","CTA：拡張した皮質静脈、静脈洞の異常血管網"],
+  mri:["T2 で拡張した皮質静脈の flow void、静脈うっ血の浮腫","MRA（TOF）で静脈洞・静脈に動脈血の高信号が見える","ASL（動脈スピンラベリング）で静脈洞に高信号"],
+  tech:["MRA の元画像で静脈洞の高信号を確認（MIP だけでは見落としやすい）","治療前の詳細評価は血管撮影（DSA）"],
+  rep:["皮質静脈への逆流を示唆する所見（出血の危険が高い）","脳出血"],
+  ddx:["脳動静脈奇形","静脈洞血栓症","海綿状血管腫"],
+  techQ:QQ("硬膜動静脈瘻を MRA で疑う手がかりとして正しいのは？","元画像で、本来写らない静脈洞や静脈に動脈血の高信号が見える",["MIP 画像だけ見れば十分","T1 強調像の脂肪の信号","頭皮の厚さ"],"短絡があると静脈に動脈血が流れ込み、TOF-MRA で静脈が高信号に写ります。"),
+  repQ:RR("拍動性耳鳴りの患者の MRI で、拡張した皮質静脈と脳の浮腫、小さな出血がある。対応は？","皮質静脈逆流を伴う硬膜動静脈瘻の可能性として医師へ伝える","出血の危険が高く、早期の治療が必要になります。")
+});
+
+C({id:"pau", name:"穿通性大動脈潰瘍", reg:"胸部", sev:"crit", alias:"PAU 急性大動脈症候群 動脈硬化性潰瘍 ULP",
+  keys:["胸痛","背部痛","高血圧","高齢者","喫煙歴"],
+  v:[{tpl:"chest",m:"CTC",wl:W.med,cap:"動脈硬化の強い下行大動脈の壁に、内膜の石灰化を突き破って外側へ突出する潰瘍（造影剤のくぼみ）と、周囲の壁内血腫。",
+      les:`<path d="M134 150 A13 13 0 0 1 158 150" stroke="#8a8a8a" stroke-width="5" fill="none"/><path d="M156 162 Q166 168 162 176 Q154 174 152 166Z" fill="#efefef"/>${dotsF([[136,166],[150,146],[140,148]],1.6,"#ffffff")}`,
+      ann:[[160,170,234,206,"外側へ突出する潰瘍"],[146,146,234,170,"壁内血腫・石灰化"]]}],
+  sx:["高齢者・高血圧・動脈硬化の強い人の胸背部痛","解離・壁内血腫と並ぶ「急性大動脈症候群」のひとつ"],
+  ct:["石灰化した内膜を越えて外側へ突出する潰瘍（造影剤のくぼみ）","周囲の壁内血腫、仮性動脈瘤、破裂","下行大動脈に多い"],
+  mri:["待機的な評価で使うことがある"],
+  tech:["単純 CT（壁内血腫の高吸収）と動脈相の造影 CT を撮る","潰瘍の深さ・幅を測れるよう薄いスライスで再構成","潰瘍様突出像（ULP：壁内血腫内の造影）との区別は医師の判断"],
+  rep:["潰瘍の深さ・増大、壁内血腫・破裂の所見"],
+  ddx:["壁内血腫の潰瘍様突出像（ULP）","動脈硬化による小さなくぼみ","大動脈解離"],
+  techQ:QQ("急性大動脈症候群（解離・壁内血腫・穿通性潰瘍）が疑われる CT で、必ず撮る組み合わせは？","単純 CT と動脈相の造影 CT",["門脈相だけ","肺野条件だけ","遅延相だけ"],"壁内血腫は単純 CT、潰瘍や解離は造影 CT で評価します。"),
+  repQ:RR("胸背部痛の高齢者の CT で、下行大動脈に外側へ深く突出する潰瘍と壁内血腫、左胸水がある。対応は？",V5_NOW,"破裂の危険があり、血管内治療が検討されます。")
+});
+
+C({id:"airway-fb", name:"気管支異物（食物・義歯など）", reg:"胸部", sev:"urg", alias:"誤嚥 気道異物 ピーナッツ 義歯 エアトラッピング",
+  keys:["咳・痰","呼吸困難","嚥下困難・流涎","発熱","高齢者"],
+  v:[{tpl:"chest-lung",m:"CTL",wl:W.lung,cap:"右主気管支内の異物（高吸収）と、その先の右下葉の無気肺。小児では閉塞した側の肺が呼気で過膨張（エアトラッピング）することもあります。",
+      les:`<ellipse cx="106" cy="106" rx="4.4" ry="3.4" fill="#f4f4f4"/><path d="M38 150 Q66 112 96 96 L102 150 Q86 178 62 178 Q42 172 38 150Z" fill="#b8b8b8"/>`,
+      ann:[[106,106,234,36,"気管支内の異物"],[66,150,6,206,"末梢の無気肺"]]}],
+  sx:["食事中のむせ込みのあとから続く咳・喘鳴","小児（ピーナッツ・豆）、高齢者・脳卒中後（食物・義歯・薬）","繰り返す同じ場所の肺炎"],
+  ct:["気管・気管支内の異物（食物は低〜中吸収で写りにくいことも）","末梢の無気肺・肺炎、エアトラッピング（呼気で過膨張）"],
+  mri:["通常行わない"],
+  tech:["薄いスライスで気管・気管支を追い、MPR（気管支に沿った再構成）を作る","小児では吸気・呼気の撮影でエアトラッピングを評価することがある（医師判断）","摘出は気管支鏡で行うため、位置を正確に"],
+  rep:["気管・主気管支の閉塞、窒息の危険"],
+  ddx:["粘液栓","気管支腫瘍","石灰化した気管支軟骨"],
+  techQ:QQ("気管支異物の位置を正確に伝えるのに役立つ再構成は？","気管支に沿った MPR（多断面再構成）",["脳条件の横断","腹部の冠状断","骨条件の 3D"],"摘出する気管支鏡の計画に、異物の位置と深さが必要です。"),
+  repQ:RR("食事中にむせた高齢者の CT で、気管内に大きな異物があり、撮影中に呼吸が苦しくなってきた。対応は？","窒息の危険として撮影を中断し直ちに医師を呼ぶ","気道確保が最優先です。",["撮影を最後まで続ける","水を飲ませて流し込む","仰臥位のまま待たせる"])
+});
+
+C({id:"femoral-hernia", name:"大腿ヘルニア嵌頓", reg:"腹部・骨盤", sev:"crit", alias:"大腿ヘルニア 高齢女性 嵌頓 腸閉塞",
+  keys:["鼠径部・大腿内側の痛み","嘔吐・嘔気","腹部膨満","腹痛（下腹部）","高齢者"],
+  v:[{tpl:"pelvis",m:"CTC",wl:W.abd,cap:"右大腿静脈の内側（鼠径靱帯より下）に脱出した小腸。大腿静脈が圧排されています。",
+      les:`<circle cx="108" cy="92" r="8" fill="{fluid}" stroke="#bcbcbc" stroke-width="2"/><ellipse cx="97" cy="97" rx="4" ry="3" fill="{vessel}"/>`,
+      ann:[[108,92,234,40,"大腿管に脱出した小腸"],[96,96,6,64,"圧排された大腿静脈"]]}],
+  sx:["高齢女性の鼠径部（大腿の付け根）のしこり、腸閉塞","嵌頓しやすく、絞扼になりやすい"],
+  ct:["大腿静脈の内側・恥骨結節の外側に脱出した腸管（鼠径ヘルニアは恥骨結節の上内側）","口側腸管の拡張、嵌頓腸管の壁肥厚・造影不良"],
+  mri:["通常は CT"],
+  tech:["撮像範囲を恥骨より下の大腿上部まで含める","冠状断・矢状断で鼠径靱帯との位置関係を評価"],
+  rep:["嵌頓・絞扼を疑う所見"],
+  ddx:["鼠径ヘルニア","リンパ節腫大","大伏在静脈瘤"],
+  techQ:QQ("大腿ヘルニアと鼠径ヘルニアを区別する手がかりは？","大腿静脈・鼠径靱帯との位置関係（大腿ヘルニアは靱帯の下、大腿静脈の内側）",["脱出した腸の長さ","膀胱の大きさ","腰椎の形"],"位置関係は冠状断・矢状断で分かりやすくなります。"),
+  repQ:RR("腸閉塞の高齢女性の CT で、右大腿管に小腸が脱出し、壁の造影が弱い。対応は？","絞扼を伴う嵌頓ヘルニアとして直ちに医師へ伝える","大腿ヘルニアは絞扼しやすく、緊急手術が必要です。")
+});
+
+C({id:"bladder-rupture", name:"外傷性膀胱破裂", reg:"腹部・骨盤", sev:"crit", alias:"膀胱破裂 CT膀胱造影 骨盤骨折 腹膜外 腹腔内",
+  keys:["腹部外傷","高エネルギー外傷","血尿","腹痛（下腹部）","排尿・排便障害"],
+  v:[{tpl:"pelvis",m:"CTC",label:"CT 膀胱造影（排泄相）",wl:W.abd,cap:"造影剤で満たした膀胱の前外側から、膀胱周囲の脂肪へ炎のように広がる造影剤（腹膜外破裂）。骨盤骨折に合併しやすい破裂です。",
+      les:`<ellipse cx="120" cy="104" rx="28" ry="20" fill="#e6e6e6"/><path d="M96 90 Q80 80 70 84 Q78 92 92 100 M144 90 Q160 80 170 84 Q162 92 148 100 M104 84 Q100 70 112 66" stroke="#e6e6e6" stroke-width="5" fill="none"/>`,
+      ann:[[78,86,6,40,"膀胱周囲への造影剤の漏出"],[120,104,234,60,"造影剤で満たした膀胱"]]}],
+  sx:["骨盤骨折・下腹部打撲後の血尿、排尿できない、下腹部痛","膀胱が充満しているときの打撲では腹腔内破裂が起こりうる"],
+  ct:["CT 膀胱造影：膀胱外への造影剤の漏出","腹膜外破裂：膀胱周囲に限局（多くは保存療法）","腹腔内破裂：腸管の間・傍結腸溝に広がる（手術が必要）","通常の造影 CT の排泄相だけでは膀胱が十分に膨らまず見逃すことがある"],
+  mri:["急性期は CT"],
+  tech:["CT 膀胱造影は、尿道損傷がないことを確認してから（医師の指示で）カテーテルから希釈造影剤を十分量注入して撮る","排泄相だけでは不十分なことがある","尿道損傷を疑う所見（外尿道口の出血）があればカテーテル挿入前に医師へ"],
+  rep:["造影剤の漏出が腹腔内か腹膜外か（治療方針が違う）"],
+  ddx:["尿道損傷","骨盤内血腫の圧排"],
+  techQ:QQ("膀胱破裂を CT で評価するときの注意点として正しいのは？","通常の造影 CT の排泄相だけでは膀胱が十分に膨らまず見逃すことがあり、CT 膀胱造影を医師の指示で行う",["単純 CT だけで十分","尿道カテーテルは尿道損傷を確認せずに必ず入れる","動脈相だけで判断する"],"膀胱を十分に膨らませないと、小さな破裂から造影剤が漏れ出ません。"),
+  repQ:RR("骨盤骨折の患者の CT 膀胱造影で、造影剤が腸管の間や傍結腸溝まで広がっている。対応は？","腹腔内破裂として直ちに医師へ伝える","腹腔内破裂は手術が必要で、腹膜外破裂とは治療が違います。")
+});
+
+C({id:"art-ring", name:"リングアーチファクト（CT）", reg:"アーチファクト", sev:"rout", alias:"検出器異常 キャリブレーション 同心円",
+  keys:[],
+  v:[{tpl:"head-vent",m:"CT",wl:W.brain,cap:"回転中心を中心とした同心円状の明るい輪・暗い輪。検出器素子の異常やキャリブレーション不良のサインです。",
+      les:`<circle cx="120" cy="120" r="22" fill="none" stroke="#cfcfcf" stroke-width="2.4"/><circle cx="120" cy="120" r="38" fill="none" stroke="#3a3a3a" stroke-width="2.4"/><circle cx="120" cy="120" r="9" fill="none" stroke="#d6d6d6" stroke-width="2"/>`,
+      ann:[[142,120,234,120,"同心円状の輪"]]}],
+  sx:["検出器素子の故障・感度ずれ、キャリブレーション（エアキャリブレーション）不良"],
+  ct:["回転中心を中心とした同心円（完全な円・円弧）","中心付近では点状に見え、病変と間違えることがある","すべての患者の画像に同じ位置で出る"],
+  mri:["MRI では生じない"],
+  tech:["見つけたらその装置での撮影を止め、施設の手順に従って上司・メーカーへ連絡","始業点検（エアキャリブレーション、ファントム撮影）で早期に発見する","再構成で一時的に軽減する機能があっても、原因の修理が必要"],
+  rep:["装置の異常として上司・管理者へ報告し、使用可否を判断してもらう"],
+  ddx:["実際の病変（円形の構造）","ビームハードニング"],
+  techQ:QQ("CT 画像に同心円状のリングアーチファクトを見つけたときの対応として正しいのは？","その装置での撮影を止め、施設の手順に従って上司・メーカーへ連絡する",["そのまま撮影を続ける","ウィンドウを変えて見えなくする","患者に体位を変えてもらう"],"検出器の異常は、すべての患者の画像の質と診断に影響します。"),
+  repQ:RR("始業後の最初の患者の頭部 CT に、回転中心を中心とした輪が写った。次の患者が待っている。対応は？","装置の異常として撮影を止め、上司・管理者に報告して使用可否を判断してもらう","異常のまま撮影を続けると、見逃しや再撮影（追加被ばく）につながります。",["次の患者もそのまま撮影する","画像処理で消してから送る","患者の体動として扱う"])
+});
+
+C({id:"art-pve", name:"部分容積効果（CT）", reg:"アーチファクト", sev:"rout", alias:"パーシャルボリューム スライス厚 CT値 小病変",
+  keys:[],
+  v:[{tpl:"chest-lung",m:"CTL",label:"5mm 厚",wl:W.lung,cap:"5mm の厚いスライスでは、小さな結節が周囲の空気と平均化されて淡く小さく見え、見逃しやすくなります。",
+      les:`<circle cx="60" cy="100" r="4" fill="#5e5e5e"/>`, ann:[[60,100,6,80,"淡く見える小結節"]]},
+     {tpl:"chest-lung",m:"CTL",label:"1mm 厚",wl:W.lung,cap:"1mm の薄いスライスでは、同じ結節がはっきり写ります。CT 値の測定も薄いスライスで行います。",
+      les:`<circle cx="60" cy="100" r="3.4" fill="#c8c8c8"/>`, ann:[[60,100,6,80,"はっきり写る小結節"]]}],
+  sx:["スライス厚より小さい構造は、周囲の組織と平均化される"],
+  ct:["小病変が淡く・小さく見える（見逃し）","CT 値が周囲に引っ張られる（小さな結節・嚢胞・副腎結節の測定誤差）","境界のぼけ"],
+  mri:["MRI でもスライス厚が厚いと同じことが起こる"],
+  tech:["小病変の評価・CT 値の測定は薄いスライスで","ROI は病変の内側に小さめに置き、辺縁を含めない","読影用に薄いスライスの画像を保存・転送する"],
+  rep:["（通常は報告不要）厚いスライスだけでは評価できない旨を伝える"],
+  ddx:["実際に淡い病変（すりガラス結節など）"],
+  techQ:QQ("小さな副腎結節の CT 値を正しく測るための工夫は？","薄いスライスで、ROI を病変の内側に小さめに置く",["厚いスライスで、ROI を病変より大きく置く","骨条件で測る","造影後の画像だけで測る"],"部分容積効果で周囲の脂肪や臓器の CT 値が混ざるのを防ぎます。"),
+  repQ:RR("厚いスライスの画像だけが転送され、小さな肺結節の評価が難しいと読影担当から連絡があった。対応は？","薄いスライスの画像を再構成して転送する","生データが残っていれば、追加の撮影なしで再構成できます。",["そのままにする","追加で撮影し直す","結節はないと返答する"])
+});
+
+C({id:"art-gibbs", name:"打ち切り（トランケーション／Gibbs）アーチファクト（MRI）", reg:"アーチファクト", sev:"rout", alias:"Gibbs リンギング 脊髄空洞症に似る マトリックス",
+  keys:[],
+  v:[{tpl:"spine-c",m:"T2",wl:"T2強調像 矢状断",cap:"明るい髄液と脊髄の境界に平行な、細い明暗の線が脊髄の中央に出て、脊髄空洞症のように見えます。",
+      les:`<path d="M127 96 L127 196" stroke="#bcbcbc" stroke-width="1.2"/><path d="M124 96 L124 196 M130 96 L130 196" stroke="#5a5a5a" stroke-width="0.8"/>`,
+      ann:[[127,146,234,146,"脊髄中央の細い線（偽の空洞）"]]}],
+  sx:["信号が急に変わる境界（髄液と脊髄、脂肪と筋肉など）"],
+  ct:["CT でも、体が FOV（撮影範囲）からはみ出すと打ち切り（トランケーション）により辺縁の高吸収や CT 値の誤差が生じる"],
+  mri:["境界に平行な細い明暗の線が繰り返す（リンギング）","位相エンコード方向に出やすい","脊髄で空洞症と、半月板で断裂と誤認しやすい"],
+  tech:["位相方向のマトリックス（分解能）を上げる","フィルタ処理（施設の設定）","位相方向を変えて再撮像し、線が消えれば打ち切りアーチファクト"],
+  rep:["（通常は報告不要）空洞症と迷う場合は撮像条件を変えて確認したことを伝える"],
+  ddx:["脊髄空洞症（境界がなめらかで、太さが一定しない）","中心管の拡張"],
+  techQ:QQ("打ち切り（Gibbs）アーチファクトを減らす方法は？","位相方向のマトリックス（分解能）を上げる",["マトリックスを下げる","スライスを厚くする","加算回数だけを減らす"],"分解能を上げると、急な信号変化の境界で生じるリンギングが細かく弱くなります。"),
+  repQ:RR("頸椎 MRI で脊髄の中央に細い線があり、空洞症かアーチファクトか迷う。対応は？","位相方向やマトリックスを変えて再撮像して確認し、結果とあわせて医師へ伝える","条件を変えて消える線はアーチファクトです。",["空洞症と断定して報告する","何もせずに終える","造影剤を独断で使う"])
+});
+
+C({id:"art-magic", name:"マジックアングル効果（MRI）", reg:"アーチファクト", sev:"rout", alias:"マジックアングル 55度 腱 半月板 短いTE",
+  keys:[],
+  v:[{tpl:"shoulder-cor",m:"T1",wl:"T1強調像（短い TE）",cap:"静磁場に対して約 55°に傾いた棘上筋腱の部分だけが中間の信号になり、腱症・断裂のように見えます。",
+      les:`<path d="M146 98 Q160 102 170 110" stroke="#7a7a7a" stroke-width="6" fill="none"/>`, ann:[[158,102,234,76,"腱の一部が明るい（偽の病変）"]]},
+     {tpl:"shoulder-cor",m:"PDFS",label:"T2 強調像（長い TE）",wl:"脂肪抑制T2（長い TE）",cap:"TE の長い T2 強調像では同じ部分が黒いまま（正常）。マジックアングル効果と分かります。",
+      les:"", ann:[[158,102,234,76,"T2 では正常に黒い腱"]]}],
+  sx:["腱・靱帯・半月板など、線維が一方向にそろった組織"],
+  ct:["CT では生じない"],
+  mri:["静磁場に対して約 55°の向きの腱で、TE の短い撮像（T1、プロトン密度、グラジエントエコー）で信号が上がる","TE の長い T2 強調像では消える","棘上筋腱・半月板後角・足関節の腱で起こりやすい"],
+  tech:["TE の長い T2 強調像で確認する","肢位を変えて腱の角度を変える"],
+  rep:["（通常は報告不要）腱の信号上昇が T2 で消えることを確認した旨を伝える"],
+  ddx:["腱症・部分断裂（T2 でも高信号）"],
+  techQ:QQ("マジックアングル効果を確認する方法として正しいのは？","TE の長い T2 強調像で同じ部分を確認する",["TE をさらに短くする","スライスを厚くする","造影剤を使う"],"マジックアングル効果は短い TE で生じ、長い TE では消えます。"),
+  repQ:RR("肩の MRI で、棘上筋腱の一部が T1・プロトン密度強調像で明るいが、T2 強調像では正常。対応は？","マジックアングル効果の可能性を考え、T2 での所見とあわせて伝える","T2 で正常なら、断裂と誤認しないことが大切です。",["腱板断裂として緊急連絡する","技師の判断で関節造影を行う","患者に断裂していると説明する"])
+});
+
+/* ================= 「医師に伝える具体的なポイント」問題 ================= */
+const PT = {};
+function P(id, ok){ PT[id] = ok; }
+P("stroke","出血の有無と、hyperdense MCA sign など主幹動脈閉塞を示す所見");
+P("ich","血腫の部位と大きさ、脳室穿破・水頭症、抗凝固薬の内服");
+P("sah","急性水頭症（脳室拡大）の有無と、再出血を避けるため患者を安静に保っていること");
+P("asdh","正中偏位の程度と、抗凝固薬の内服の有無");
+P("edh","骨折の有無と、意識清明でも急変しうること（撮影中の意識の変化）");
+P("cerebellar-h","第4脳室の圧排と水頭症の有無（手術の判断に関わる）");
+P("basilar-occlusion","脳底動脈の高吸収・途絶と、発症（最終健常確認）時刻");
+P("cerebellar-inf","小脳の浮腫による第4脳室の圧排・水頭症の有無");
+P("hydro","前回からの脳室拡大の程度と、閉塞の原因になりうる病変");
+P("cvst","静脈洞の高吸収・造影欠損と、動脈の支配に合わない出血・梗塞");
+P("meningitis","脳浮腫・脳ヘルニアの所見の有無（腰椎穿刺の可否に関わる）");
+P("pit-apoplexy","下垂体腫瘍内の出血と視交叉の圧迫、血圧低下などの全身状態");
+P("hemorrhagic-transformation","出血の範囲（点状か占拠性の血腫か）と、造影剤の染まりとの区別が必要なこと");
+P("hypoglycemia","血糖値が確認されているかどうかと、DWI 高信号の分布");
+P("dissection-a","フラップが上行大動脈に及ぶか、心嚢液、分枝（冠動脈・頸動脈など）の灌流障害");
+P("dissection-b","腸管・腎臓・下肢の灌流障害（造影不良）と破裂の所見");
+P("taa","単純 CT での壁在血栓内の三日月状高吸収と、瘤周囲の血腫・胸水");
+P("imh","壁内血腫が上行大動脈に及ぶか、潰瘍様突出像（ULP）、心嚢液");
+P("pau","潰瘍の深さ・大きさ、周囲の壁内血腫や破裂の所見");
+P("tai","大動脈峡部の仮性動脈瘤・内膜損傷と縦隔血腫");
+P("pe","血栓の部位（主肺動脈・騎乗血栓か）と右心負荷（RV/LV 比、中隔の偏位）");
+P("ptx","縦隔の対側偏位など緊張性気胸を示す所見と、人工呼吸中かどうか");
+P("hemothorax","胸水の CT 値（血性か）と、造影剤の血管外漏出");
+P("pericardial","心嚢液の量と CT 値（血性か）、原因としての大動脈解離の有無");
+P("boerhaave","食道外のガス・液体と、経口造影剤の漏出部位");
+P("ami-ct","心筋の造影不良の部位と、心嚢液（心破裂）の有無");
+P("perforation","遊離ガスの部位・量と、穿孔部の推定（周囲の小気泡・壁の欠損）");
+P("strangulation","腸管壁の造影不良、whirl sign、腹水の増加");
+P("sma-occlusion","上腸間膜動脈の造影欠損の位置と、腸管壁の造影不良・壁内ガス・門脈ガス");
+P("aaa-rupture","後腹膜血腫と造影剤の血管外漏出、瘤の範囲（ステントグラフトの計画）");
+P("cholangitis","胆管の拡張と閉塞の部位（結石・腫瘍）、肝膿瘍の有無");
+P("pancreatitis","膵の造影不良域（壊死）と、仮性動脈瘤や出血");
+P("liver-injury","損傷の範囲と、造影剤の血管外漏出（活動性出血）");
+P("spleen-injury","造影剤の血管外漏出や仮性動脈瘤（門脈相も含めて評価）");
+P("kidney-injury","腎周囲血腫・造影剤漏出と、遅延相での尿の漏れ");
+P("ectopic","腹腔内出血の量と、付属器の腫瘤（胎嚢）の位置");
+P("ovarian-torsion","卵巣の腫大・造影不良と、ねじれた茎（whirl）");
+P("gi-bleed","造影剤漏出の部位（どの腸管か）と、遅延相での広がり");
+P("bladder-rupture","造影剤の漏出が腹腔内か腹膜外か（治療方針が違う）");
+P("femoral-hernia","嵌頓している側と、口側腸管の拡張・嵌頓腸管の造影不良");
+P("inguinal-hernia","嵌頓している側と、口側腸管の拡張・嵌頓腸管の造影不良");
+P("obturator-hernia","嵌頓している側と、口側腸管の拡張・嵌頓腸管の造影不良");
+P("sigmoid-volvulus","腸管壁の造影不良・壁内ガス・遊離ガス（壊死や穿孔の有無）");
+P("burst-fx","脊柱管内への骨片の突出と、後方要素（椎弓など）の骨折");
+P("cspine-fx","脱臼・すべりの程度、脊柱管の狭窄、椎前軟部組織の腫脹");
+P("dens-fx","骨折の型と転位の向き・程度（脊髄圧迫の危険）");
+P("seh","血腫の範囲と脊髄の圧迫の程度、抗凝固薬の内服");
+P("pelvic-fx","造影剤の血管外漏出（塞栓術の適応）と、骨盤輪の不安定性");
+P("epiglottitis","気道の狭小化の程度と、撮影中の呼吸状態");
+P("ludwig","気道の狭小化と、縦隔への進展・ガスの有無");
+P("fournier","軟部組織内のガスの広がりの範囲（手術範囲に関わる）");
+P("airway-fb","異物の位置（どの気管支か）と、末梢の無気肺・エアトラッピング");
+
+/* 部位ごとの「もっともらしいが、いま優先して伝える内容ではない」誤答 */
+const PT_WRONG = {
+  "頭部":["頭皮の厚さ","副鼻腔の軽い粘膜肥厚","松果体の石灰化の大きさ","生理的範囲の脳室の左右差"],
+  "頭頸部":["皮下脂肪の厚さ","歯の詰め物の数","甲状腺の小さな石灰化","頸椎の軽い骨棘"],
+  "脊椎":["椎間板の軽い変性","皮下脂肪の厚さ","棘突起の形の左右差","傍脊柱筋の大きさ"],
+  "胸部":["乳腺の量","肋軟骨の石灰化","皮下脂肪の厚さ","胸椎の軽い骨棘"],
+  "腹部・骨盤":["小さな単純性腎嚢胞","胆嚢の大きさ（正常範囲）","皮下脂肪の厚さ","腰椎の軽い骨棘"],
+  "骨・関節":["骨端線の位置","皮下脂肪の厚さ","筋肉の量の左右差","関節周囲の血管の走行"]
+};
+
+/* 模式図で所見を特に強調している（実際には淡く、見逃しやすい）症例 */
+const SUBTLE = new Set(["stroke","lacunar","sah","csdh","dai","hie","cerebellar-inf","basilar-occlusion","pca-inf","aca-inf","watershed",
+  "viral-pneumonia","pcp","hp","perforation","appendicitis","pe","ica-dissection","meningitis","fnf","scaphoid-fx","osteoporotic-fx","hemorrhagic-transformation"]);
+
+</script>
+<script>
 /* 撮像ポイント問題（techQ）と緊急所見トレーニング（repQ）
    T(id, 問題, 正解, [誤答3つ], 解説) / R(...) 。既に設定されている症例は上書きしない。
    R の誤答を省略すると、緊急所見用の共通の誤答を使う。 */
@@ -4324,6 +4599,19 @@ const store = {
 };
 const sevRank = {crit:0, urg:1, rout:2};
 
+/* ===== 利用上の注意（初回のみ） ===== */
+const TERMS_KEY = "ctmri-terms-v1";
+function openTerms(force){
+  const m = $("#terms"), boxes = [...m.querySelectorAll(".tchk")], ok = $("#termsOk");
+  boxes.forEach(b => { b.checked = !!force && store.get(TERMS_KEY,false); });
+  const upd = () => ok.disabled = !boxes.every(b => b.checked);
+  boxes.forEach(b => b.onchange = upd); upd();
+  ok.onclick = () => { store.set(TERMS_KEY, true); m.hidden = true; };
+  m.hidden = false; boxes[0].focus();
+}
+$("#openTerms").onclick = () => openTerms(true);
+if (!store.get(TERMS_KEY,false)) openTerms(false);
+
 /* ===== 表示テーマ ===== */
 function setTheme(t){
   document.documentElement.classList.remove("ui-dark","ui-light","ui-auto");
@@ -4417,6 +4705,7 @@ function renderDetail(){
         <p class="tplname">${v.label||MOD_NAME[v.m]} ・ ${TPL[v.tpl].name}</p>
         <p class="wl">${v.wl||""}</p>
         <p class="caption">${v.cap}</p>
+        ${SUBTLE.has(c.id) ? `<p class="subtle-note strong">注意：この模式図は所見を強調して描いています。実際の画像では極めて淡い変化で、ノイズやアーチファクトに埋もれていることがあります。</p>` : `<p class="subtle-note">模式図は所見を分かりやすく強調しています。実際の画像はコントラストが低く、ノイズを含みます。</p>`}
       </div>
       <div class="sections">
         <section><h3>典型的な症状・背景</h3>${li(c.sx)}
@@ -4477,9 +4766,28 @@ function renderSetup(){
   $("#qsetup").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { qRegion = b.dataset.r; renderSetup(); startQuiz("quiz"); });
 }
 const quizState = {};
+/* 緊急所見トレーニング：定型の誤答を重症度に応じたプールから選び直し、
+   「直ちに医師へ」「通常の流れで」という言葉だけで正解できないようにする */
+const DEFAULT_WRONGS = [V5_URG, V5_ROUT, typeof URG_WRONG!=="undefined"?URG_WRONG:[], typeof ROUT_WRONG!=="undefined"?ROUT_WRONG:[]].map(a=>a.join("|"));
+const POOL_URG = ["通常の読影依頼の流れで報告する（緊急の連絡はしない）","撮影をすべて終えてから、報告書にまとめて伝える","患者さんに疑われる病名を説明し、安心させてから医師に連絡する","技師の判断で追加の撮影・造影を先に行い、結果がそろってから伝える","よくある所見なので特に伝えない"];
+const POOL_ROUT = ["撮影を中断し、救急対応として直ちに担当医を呼び出す","技師の判断で追加の造影検査を行う","患者さんに病名と治療方針を説明する","所見として扱わず、報告しない"];
+function repDiversify(c){
+  const q = c.repQ, tail = q.opts.slice(1).join("|");
+  if (!DEFAULT_WRONGS.includes(tail)) return q;
+  const rout = c.sev==="rout";
+  const ok = rout ? "通常の読影依頼の流れで、確実に報告されるようにする" : q.opts[0];
+  return {...q, opts:[ok, ...shuffle(rout?POOL_ROUT:POOL_URG).slice(0,3)], a:0};
+}
+function pointQ(c){
+  const wr = shuffle(PT_WRONG[c.reg]||PT_WRONG["胸部"]).slice(0,3);
+  return {kind:"医師に伝えるポイント", c, img:renderView(c.v[0]), ann:true,
+    q:`${c.name}が疑われる画像です。医師へ伝えるとき、特にあわせて確認して伝えたいことは？`,
+    opts:[PT[c.id], ...wr], a:0,
+    exp:`この疾患では「${PT[c.id]}」が治療方針や緊急度の判断に直結します。他の選択肢は、いま優先して伝える内容ではありません。`};
+}
 let rRegion = "すべて";
 function renderRSetup(){
-  $("#rsetup").innerHTML = `<fieldset><legend>範囲（${CASES.filter(c=>c.repQ).length} 問から 10 問）</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===rRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>`;
+  $("#rsetup").innerHTML = `<fieldset><legend>範囲（対応 ${CASES.filter(c=>c.repQ).length} 問・伝えるポイント ${Object.keys(PT).length} 問から 10 問）</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===rRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>`;
   $("#rsetup").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { rRegion = b.dataset.r; renderRSetup(); startQuiz("report"); });
 }
 function pickOthers(c, pool, n=3){
@@ -4488,8 +4796,12 @@ function pickOthers(c, pool, n=3){
   return [...same, ...rest].slice(0,n);
 }
 function buildPool(mode){
-  if (mode==="report")
-    return shuffle(CASES.filter(c=>c.repQ && (rRegion==="すべて" || c.reg===rRegion))).slice(0,10).map(c => ({kind:"緊急所見への対応", c, img:renderView(c.v[0]), ann:true, ...c.repQ}));
+  if (mode==="report"){
+    const inR = c => rRegion==="すべて" || c.reg===rRegion;
+    const act = CASES.filter(c=>c.repQ && inR(c)).map(c => ({kind:"緊急所見への対応", c, img:renderView(c.v[0]), ann:true, ...repDiversify(c)}));
+    const pts = CASES.filter(c=>PT[c.id] && inR(c)).map(c => pointQ(c));
+    return shuffle([...shuffle(act).slice(0,6), ...shuffle(pts).slice(0,4)]).slice(0,10);
+  }
   const pool = [], dz = CASES.filter(c => c.reg!=="アーチファクト");
   const inR = c => qRegion==="すべて" || c.reg===qRegion;
   if (qTypes.has("img")) dz.filter(inR).forEach(c => {

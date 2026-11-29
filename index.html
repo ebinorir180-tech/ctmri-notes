@@ -108,6 +108,8 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-
 .zoomimg svg{width:100%;height:auto;display:block}
 .zoombar{display:flex;gap:10px;align-items:center;justify-content:space-between;color:#ddd;font-size:.82rem;padding:8px 4px 2px}
 .backup{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.refst{display:inline-block;font-size:.74rem;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-top:3px}
+.refst.ok{border-color:var(--ok);color:var(--ok)}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font-size:inherit}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .modal-bg[hidden]{display:none}
@@ -158,6 +160,10 @@ main{padding:20px clamp(16px,3vw,32px) 40px;max-width:1280px;margin:0 auto}
 .dgrid{display:grid;grid-template-columns:minmax(260px,400px) 1fr;gap:24px;align-items:start}
 @media (max-width:1040px){.dgrid{grid-template-columns:1fr}}
 .imgpanel{position:sticky;top:12px}
+@media (max-width:1040px){ .imgpanel{position:static} }
+.atlas>*,.dgrid>*,.sections,.imgpanel,.symwrap>*,.qcard>*{min-width:0}
+.scanwrap svg{max-width:100%;height:auto}
+.sections li,.caption,.wl,.tplname,.sevnote{overflow-wrap:anywhere}
 .scanwrap{background:#000;border-radius:10px;overflow:hidden;max-width:400px}
 svg.scan{display:block;width:100%;height:auto}
 svg.scan .ann,svg.scan .anat{display:none}
@@ -236,6 +242,26 @@ svg.scan .quizmark circle+circle{fill:var(--anat)}
 .result .score{font-family:var(--mono);font-size:2.4rem;color:var(--accent)}
 .intro{color:var(--muted);font-size:.9rem;max-width:70ch;margin:0 0 14px}
 
+
+/* CT WL/WW シミュレータ & 実画像参照リンク */
+.wlbox{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--panel) 85%,var(--paper))}
+.wlbox .wlhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:.76rem;color:var(--muted)}
+.wlbox .wlhead b{color:var(--ink);font-size:.8rem}
+.wlbox .wlval{font-family:var(--mono);color:var(--accent);font-weight:700}
+.wlpresets{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.wlpresets button{border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:2px 7px;font-size:.72rem;color:var(--muted)}
+.wlpresets button:hover{border-color:var(--accent);color:var(--ink)}
+.wlpresets button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.wlsliders{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:.74rem;color:var(--muted)}
+.wlsliders input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.wlsliders .num{font-family:var(--mono);min-width:44px;text-align:right;color:var(--ink)}
+.extrefs{margin-top:10px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.wlnote,.extnote{font-size:.72rem;color:var(--muted);margin:8px 0 0;line-height:1.6}
+.extrefs .extlab{font-size:.74rem;color:var(--muted);margin:0 0 6px;display:block}
+.extrefs .extbtns{display:flex;flex-wrap:wrap;gap:6px}
+.extrefs a{display:inline-flex;align-items:center;gap:4px;font-size:.76rem;padding:4px 10px;border-radius:6px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;background:var(--accent-soft)}
+.extrefs a:hover{background:var(--accent);color:var(--on-accent)}
+
 footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:var(--muted);font-size:.78rem}
 @media (prefers-reduced-motion:no-preference){.opt,.chip,.caseitem,.result-item{transition:border-color .15s,background .15s}}
 </style>
@@ -244,7 +270,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 <header class="top">
   <div class="brand">
     <h1>CT・MRI 救急症例ノート</h1>
-    <p>新人診療放射線技師のための症例学習（v1.0・救急症例100例〈詳細解説〉＋鑑別疾患200項目〈名称中心〉＋アーチファクト30項目）</p>
+    <p>新人診療放射線技師のための症例学習（v1.4・高精細シェーマ・CT WL/WW操作・実画像リンク対応）</p>
     <p class="scope">救急疾患に加え、救急撮影で偶然見つかる重要所見（偶発腫）や鑑別疾患も収録しています。緊急度（超緊急・緊急・待機的）は、各症例で想定した病態での目安です。同じ疾患でも病態や全身状態で変わります。</p>
   </div>
   <div class="topright">
@@ -446,38 +472,49 @@ function scalp(p, cx, cy){ return E(cx,cy,93,107,p.fat); }
 /* ---------- 頭部：側脳室・基底核レベル ---------- */
 TPL["head-vent"] = { name:"頭部 横断（側脳室・基底核レベル）", draw:(p,o={}) => {
   const s = o.shift||0;
-  const caud = "M101 84 Q90 88 90 99 Q91 109 101 111 Q104 97 101 84Z";
-  const put  = "M82 98 Q71 118 82 141 Q90 120 82 98Z";
-  const gp   = "M88 107 Q84 120 89 134 Q95 120 88 107Z";
-  const thal = "M101 116 Q98 129 104 139 Q112 143 118 137 L118 116 Q110 111 101 116Z";
-  const fh   = "M117 79 Q105 81 101 93 Q99 104 104 108 L116 106 Q113 96 117 86Z";
-  const at   = "M112 140 Q100 147 97 160 Q96 170 103 173 L108 169 Q105 157 116 146Z";
-  const syl  = "M55 106 Q65 111 68 118 Q65 125 55 131 Q59 119 55 106Z";
-  const chor = p.ct ? "#cfcfcf" : p.gm;
-  const falx = p.ct ? "#9a9a9a" : p.csf;
+  const caud = "M102 82 Q91 86 90 98 Q91 109 101 112 Q105 98 102 82Z";
+  const put  = "M82 96 Q70 118 82 142 Q91 120 82 96Z";
+  const gp   = "M88 106 Q84 120 89 135 Q96 120 88 106Z";
+  const thal = "M101 115 Q97 129 104 140 Q112 144 118 138 L118 115 Q110 110 101 115Z";
+  const fh   = "M118 78 Q104 80 100 94 Q98 104 104 109 L117 106 Q114 96 118 85Z";
+  const at   = "M112 140 Q99 148 96 161 Q95 171 103 174 L109 169 Q106 157 116 146Z";
+  const syl  = "M53 105 Q64 111 68 118 Q64 126 53 132 Q58 119 53 105Z";
+  const chor = p.ct ? (p.wlww ? huToHex(220, p.wlww.wl, p.wlww.ww) : "#cfcfcf") : p.gm;
+  const pine = p.ct ? (p.wlww ? huToHex(260, p.wlww.wl, p.wlww.ww) : "#d6d6d6") : p.gm;
+  const falx = p.ct ? (p.wlww ? huToHex(70, p.wlww.wl, p.wlww.ww) : "#9a9a9a") : p.csf;
+  const cc   = p.ct ? p.wm : (p.m==="T1"||p.m==="T1C" ? "#b8b8b8" : p.wm);
   return {
   under:`
     ${scalp(p,120,120)}
-    ${E(120,120,84,98,p.csf)}
-    ${E(120,120,82.6,96.6,p.wm)}
-    ${E(120,120,79,93,"none",`stroke="${p.gm}" stroke-width="7"`)}
-    ${sulci(120,120,82,96,p.csf,{seed:11,skip:[[1.45,1.69],[4.59,4.83]]})}
+    ${both(Pa,"M30 92 Q24 118 30 144 Q36 132 36 118 Q36 104 30 92Z",p.soft,'opacity="0.75"')}
+    ${E(120,120,84.5,98.5,p.csf)}
+    ${E(120,120,82.8,96.8,p.gm)}
+    ${E(120,120,76.5,90.5,p.wm)}
+    ${sulci(120,120,82.5,96.5,p.gm,{seed:11,n:38,len:[10,18],skip:[[1.44,1.70],[4.58,4.84]],w:3.6})}
+    ${sulci(120,120,83,97,p.csf,{seed:11,n:38,len:[10,18],skip:[[1.44,1.70],[4.58,4.84]],w:1.35})}
     <g transform="translate(${-s},0)">
       ${both(Pa,syl,p.csf)}
-      ${both(St,"M67 98 Q61 118 67 140",p.gm,4.5)}
-      ${both(St,"M74 99 Q69 118 74 139",p.gm,1.3)}
+      ${both(St,"M66 96 Q60 118 66 141",p.gm,4.8)}
+      ${both(St,"M72 98 Q67 118 72 140",p.wm,2.2)}
+      ${both(St,"M74.5 99 Q70 118 74.5 139",p.gm,1.3)}
+      ${both(St,"M77 100 Q73 118 77 138",p.wm,1.6)}
       ${both(Pa,caud,p.gm)}
       ${both(Pa,put,p.gm)}
-      ${both(Pa,gp,p.gm,'opacity="0.55"')}
+      ${both(Pa,gp,p.gm,'opacity="0.62"')}
       ${both(Pa,thal,p.gm)}
+      ${both(St,"M101 107 Q94 115 98 128",p.wm,3.2,'opacity="0.7"')}
+      ${St("M108 79 Q120 71 132 79",cc,6.2)}
+      ${St("M111 149 Q120 154 129 149",cc,5.2)}
       ${both(Pa,fh,p.csf)}
-      <rect x="118.6" y="110" width="2.8" height="27" rx="1.2" fill="${p.csf}"/>
+      ${St("M120 82 L120 107",p.wm,1.2,'opacity="0.8"')}
+      <rect x="118.5" y="109" width="3" height="28" rx="1.3" fill="${p.csf}"/>
       ${both(Pa,at,p.csf)}
-      ${Ci(103,160,2.6,chor)}${Ci(137,160,2.6,chor)}
-      ${p.ct ? Ci(120,144,1.8,"#d6d6d6") : ""}
-      ${St("M120 24 L120 78",falx,1.6)}${St("M120 152 L120 216",falx,1.6)}
+      ${Ci(103,160,2.7,chor)}${Ci(137,160,2.7,chor)}
+      ${p.ct ? Ci(120,144,2.0,pine) : ""}
+      ${St("M120 23 L120 77",falx,1.5)}${St("M120 153 L120 217",falx,1.5)}
+      ${E(120,213,4.2,2.6,p.vessel,'opacity="0.75"')}
     </g>`,
-  over:skull(p,120,120),
+  over:skull(p,120,120)+E(120,22,7,3,p.air,`opacity="0.85"`),
   anat:[[92,48,6,22,"前頭葉"],[96,98,6,56,"尾状核頭"],[80,118,6,90,"被殻"],[64,130,6,124,"島皮質"],[109,128,6,158,"視床"],[100,206,6,226,"後頭葉"],
         [120,40,234,16,"大脳縦裂"],[127,92,234,50,"側脳室前角"],[146,118,234,86,"内包"],[120,124,234,122,"第3脳室"],[137,160,234,166,"脈絡叢（側脳室三角部）"],[206,150,234,204,"頭蓋骨"]]
 };}};
@@ -489,27 +526,38 @@ const SAH_SHAPES = f => `
   ${St("M120 98 L120 36",f,3)}
   ${Ci(120,151,20,f)}`;
 const MIDBRAIN = "M104 139 Q99 152 107 164 Q113 170 120 168 Q127 170 133 164 Q141 152 136 139 Q128 146 120 142 Q112 146 104 139Z";
-TPL["head-base"] = { name:"頭部 横断（脳底槽・中脳レベル）", draw:(p,o={}) => ({
+TPL["head-base"] = { name:"頭部 横断（脳底槽・中脳レベル）", draw:(p,o={}) => {
+  const cow = p.cect ? p.vessel : (p.ct ? p.gm : (p.m==="T2"||p.m==="FLAIR" ? "#101010" : p.vessel));
+  const tent = p.ct ? (p.wlww ? huToHex(58, p.wlww.wl, p.wlww.ww) : "#969696") : p.gm;
+  return {
   under:`
     ${scalp(p,120,122)}
-    ${E(120,122,84,98,p.csf)}
-    ${E(120,122,82.6,96.6,p.wm)}
-    ${E(120,122,79,93,"none",`stroke="${p.gm}" stroke-width="7"`)}
-    ${sulci(120,122,82,96,p.csf,{seed:23,n:28,len:[8,14],skip:[[1.2,1.95],[4.59,4.83]]})}
+    ${both(Pa,"M30 96 Q24 122 31 146 Q37 134 37 122 Q37 110 30 96Z",p.soft,'opacity="0.75"')}
+    ${E(120,122,84.5,98.5,p.csf)}
+    ${E(120,122,82.8,96.8,p.gm)}
+    ${E(120,122,76.5,90.5,p.wm)}
+    ${sulci(120,122,82.5,96.5,p.gm,{seed:23,n:30,len:[8,14],skip:[[1.18,1.98],[4.58,4.84]],w:3.4})}
+    ${sulci(120,122,83,97,p.csf,{seed:23,n:30,len:[8,14],skip:[[1.18,1.98],[4.58,4.84]],w:1.3})}
     ${both(St,"M62 98 Q66 84 80 76",p.csf,1.4)}
     ${SAH_SHAPES(p.csf)}
+    ${both(St,"M104 166 Q94 196 106 212",tent,1.6,'opacity="0.7"')}
     ${Pa(MIDBRAIN,p.wm)}
+    ${both(Pa,"M107 146 Q112 143 116 148 Q112 153 107 151Z",p.gm,'opacity="0.7"')}
+    ${Ci(114,155,2.3,p.gm,'opacity="0.75"')}${Ci(126,155,2.3,p.gm,'opacity="0.75"')}
     ${Pa("M114 141 L120 150 L126 141Z",p.csf)}
     ${Ci(120,159,1.7,p.csf)}
-    ${E(120,165,9,3,p.gm,'opacity="0.6"')}
+    ${E(120,165,9,3,p.gm,'opacity="0.65"')}
+    ${Ci(120,136,2.2,cow)}
+    ${both(St,"M120 120 Q138 112 166 101",cow,1.7,'opacity="0.85"')}
+    ${both(St,"M120 136 Q130 142 136 154",cow,1.3,'opacity="0.7"')}
     ${both(Pa,"M74 136 Q80 132 86 140 Q80 146 74 136Z",p.csf)}
-    ${both(St,"M88 128 Q96 122 100 116",p.gm,3)}
-    ${E(120,198,12,14,p.gm)}${folia(120,198,11,12,p.csf,2)}
+    ${both(St,"M86 130 Q95 123 101 116",p.gm,3.6)}
+    ${E(120,198,13,15,p.gm)}${folia(120,198,12,13,p.csf,3)}
     ${both(St,"M108 206 Q100 216 92 214",p.csf,1.4)}`,
-  over:skull(p,120,122),
+  over:skull(p,120,122)+E(120,25,9,3.5,p.air,`stroke="${p.bone}" stroke-width="1.2"`),
   anat:[[90,56,6,24,"前頭葉（眼窩面）"],[66,150,6,170,"側頭葉"],[80,138,6,130,"側脳室下角"],[106,152,6,206,"迂回槽"],[92,124,6,100,"鉤（海馬傍回）"],
         [128,114,234,88,"鞍上槽"],[166,101,234,56,"シルビウス裂"],[126,156,234,150,"中脳（大脳脚）"],[120,159,234,176,"中脳水道"],[120,198,234,212,"小脳虫部"]]
-})};
+};}};
 
 /* ---------- 頭部：後頭蓋窩・橋レベル ---------- */
 const PONS = "M100 116 Q97 136 107 146 Q120 151 133 146 Q143 136 140 116 Q130 110 120 112 Q110 110 100 116Z";
@@ -755,15 +803,19 @@ TPL["chest"] = { name:"胸部 横断（肺動脈幹レベル）", draw:(p,o={}) 
   return {
   under:`
     ${chestWall(p)}
+    ${both(Pa,"M48 64 Q74 52 106 54 Q102 64 80 68 Q60 72 48 64Z",p.soft,'opacity="0.9"')}
+    ${both(Pa,"M18 114 Q14 140 24 166 Q30 156 28 134 Q26 118 18 114Z",p.soft,'opacity="0.85"')}
+    ${Pa("M98 62 L142 62 Q158 100 156 164 L84 164 Q82 100 98 62Z",p.fat)}
     ${Pa(LUNG_R_PA,p.lung)}${Pa(LUNG_L_PA,p.lung)}
-    ${lungVessels([LUNG_R_PA,LUNG_L_PA],[[96,116,Math.PI],[146,116,0]],p.soft,{seed:5,width:2.2,depth:4,opacity:0.55})}
-    ${St("M40 110 Q60 120 92 112",p.soft,0.6,'opacity="0.6"')}
-    <rect x="111" y="54" width="18" height="9" rx="3" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.6"/>
+    ${lungVessels([LUNG_R_PA,LUNG_L_PA],[[96,116,Math.PI],[146,116,0]],p.vessel,{seed:5,width:2.3,depth:5,opacity:0.65})}
+    ${St("M38 112 Q62 122 94 112",p.soft,0.7,'opacity="0.65"')}${St("M202 114 Q178 122 148 114",p.soft,0.7,'opacity="0.65"')}
+    <rect x="111" y="54" width="18" height="9" rx="3" fill="${p.marrow}" stroke="${p.bone}" stroke-width="1.8"/>
     ${vert(p,120,174,15,{rib:true})}
-    ${Ci(128,152,5,p.soft)}${Ci(128,152,1.6,p.air)}
-    ${Ci(110,158,3,p.vessel)}
-    ${E(98,126,4,3.4,p.air,`stroke="${p.soft}" stroke-width="1.4"`)}${E(144,128,4,3.4,p.air,`stroke="${p.soft}" stroke-width="1.4"`)}
-    ${Ci(88,96,8,ao)}${Ci(108,108,17,ao)}${Ci(137,99,13,pa)}${Ci(146,158,13,ao)}
+    ${Ci(128,152,5.2,p.soft)}${Ci(128,152,1.7,p.air)}
+    ${Ci(110,158,3.2,p.vessel)}
+    ${E(98,126,4.4,3.6,p.air,`stroke="${p.soft}" stroke-width="1.6"`)}${E(144,128,4.4,3.6,p.air,`stroke="${p.soft}" stroke-width="1.6"`)}
+    ${St("M137 99 Q116 106 96 112",pa,7,'opacity="0.72"')}${St("M137 99 Q154 106 164 114",pa,6.5,'opacity="0.72"')}
+    ${Ci(88,96,8,ao,`stroke="${p.soft}" stroke-width="0.9"`)}${Ci(108,108,17,ao,`stroke="${p.soft}" stroke-width="1.1"`)}${Ci(137,99,13,pa,`stroke="${p.soft}" stroke-width="1"`)}${Ci(146,158,13,ao,`stroke="${p.soft}" stroke-width="1.1"`)}
     ${couch(p,212)}`,
   over:"",
   anat:[[88,96,6,56,"上大静脈"],[100,116,6,96,"上行大動脈"],[98,126,6,136,"右主気管支"],[56,150,6,170,"右肺"],[40,180,6,200,"肩甲骨"],[112,180,6,226,"椎体"],
@@ -799,13 +851,16 @@ const LUNG_L_C = mirrorX(LUNG_R_C);
 TPL["chest-lung"] = { name:"胸部 横断（気管分岐部レベル）", draw:(p,o={}) => ({
   under:`
     ${chestWall(p)}
+    ${both(Pa,"M48 64 Q74 52 106 54 Q102 64 80 68 Q60 72 48 64Z",p.soft,'opacity="0.9"')}
+    ${Pa("M102 60 L138 60 L152 162 L88 162 Z",p.fat)}
     ${Pa(LUNG_R_C,p.lung)}${Pa(LUNG_L_C,p.lung)}
-    ${St("M96 90 Q66 110 38 150",p.soft,0.8)}${St("M144 90 Q174 110 202 150",p.soft,0.8)}
-    ${lungVessels([LUNG_R_C,LUNG_L_C],[[104,108,Math.PI],[136,110,0]],p.vessel,{seed:4,width:1.7,depth:5,opacity:0.7})}
-    ${both(St,"M100 100 Q84 92 70 86 M98 104 Q82 112 66 124",p.soft,1.1,'opacity="0.6"')}
-    ${Ci(110,86,13,p.vessel)}${Ci(136,84,12,p.vessel)}
-    ${E(106,106,6,5,p.air,`stroke="${p.soft}" stroke-width="1.5"`)}${E(134,108,6,5,p.air,`stroke="${p.soft}" stroke-width="1.5"`)}
-    ${Ci(146,152,12,p.vessel)}${Ci(126,146,4,p.soft)}
+    ${St("M96 90 Q66 110 38 150",p.soft,0.85,'opacity="0.75"')}${St("M144 90 Q174 110 202 150",p.soft,0.85,'opacity="0.75"')}
+    ${lungVessels([LUNG_R_C,LUNG_L_C],[[104,108,Math.PI],[136,110,0]],p.vessel,{seed:4,width:1.9,depth:6,opacity:0.78})}
+    ${both(St,"M100 100 Q84 92 70 86 M98 104 Q82 112 66 124 M94 116 Q76 132 58 148",p.soft,1.2,'opacity="0.68"')}
+    ${Ci(110,86,13,p.vessel,`stroke="${p.soft}" stroke-width="1"`)}${Ci(136,84,12,p.vessel,`stroke="${p.soft}" stroke-width="1"`)}
+    ${E(106,106,6.2,5.2,p.air,`stroke="${p.soft}" stroke-width="1.8"`)}${E(134,108,6.2,5.2,p.air,`stroke="${p.soft}" stroke-width="1.8"`)}
+    ${Ci(146,152,12,p.vessel,`stroke="${p.soft}" stroke-width="1"`)}${Ci(126,146,4.4,p.soft)}${Ci(126,146,1.4,p.air)}
+    ${Ci(112,156,2.8,p.vessel)}
     ${vert(p,120,180,14,{rib:true})}
     ${couch(p,212)}`,
   over:"",
@@ -830,16 +885,17 @@ TPL["abd-upper"] = { name:"腹部 横断（肝・脾レベル）", draw:(p,o={})
   under:`
     ${abdWall(p,{ribs:[[22,104],[18,134],[26,164],[46,190],[36,78],[60,56]],ql:false})}
     ${Pa(LIVER_UP,p.organ)}
-    <g opacity="0.45">${St("M106 150 Q90 120 70 90",p.vessel,3.2)}${St("M100 132 Q80 128 52 120",p.vessel,2.4)}${St("M110 140 Q118 110 126 82",p.vessel,2.4)}${St("M84 112 L72 116 M80 102 L66 98",p.vessel,1.4)}</g>
-    ${E(96,124,6,4,p.vessel,'opacity="0.8"')}
-    ${Pa("M104 134 Q112 128 118 136 Q114 146 106 146Z",p.organ)}
-    ${St("M116 60 L120 76",p.fat,2)}
-    ${E(166,102,28,22,p.fluid,`stroke="${p.soft}" stroke-width="2.4"`)}${Pa("M140 96 Q166 72 193 96 Z",p.air)}
-    ${St("M146 112 Q152 106 158 114 M166 118 Q172 110 180 118 M150 122 Q160 118 170 124",p.soft,1.6,'opacity="0.8"')}
+    <g opacity="0.58">${St("M106 154 Q92 124 72 86",p.vessel,3.4)}${St("M102 146 Q78 134 46 122",p.vessel,2.8)}${St("M108 148 Q118 112 128 80",p.vessel,2.6)}${St("M84 114 L68 120 M78 100 L62 96 M58 126 L44 138 M120 96 L132 92",p.vessel,1.4)}</g>
+    ${E(96,124,6.4,4.4,p.vessel,'opacity="0.88"')}
+    ${Pa("M104 134 Q112 128 118 136 Q114 146 106 146Z",p.organ,`stroke="${p.fat}" stroke-width="0.9"`)}
+    ${St("M116 60 L120 77",p.fat,2.4)}${St("M104 134 Q114 126 122 120",p.fat,1.4)}
+    ${E(166,102,28,22,p.fluid,`stroke="${p.soft}" stroke-width="2.5"`)}${Pa("M140 96 Q166 72 193 96 Z",p.air)}
+    ${St("M145 108 Q152 102 158 111 Q165 105 172 114 Q179 108 186 115 M149 120 Q158 115 168 122 Q176 118 184 122",p.soft,1.7,'opacity="0.85"')}
     ${Pa("M182 122 Q206 128 208 150 Q204 168 186 164 Q194 146 182 122Z",p.organ)}
-    ${both(St,"M116 150 Q112 166 120 172",p.soft,3)}
-    ${St("M100 140 L104 148 M102 142 L98 150",p.soft,1.8)}${St("M146 146 L142 154 M144 148 L150 156",p.soft,1.8)}
-    ${Ci(132,160,7,p.vessel)}${E(106,156,8,7,p.vessel)}
+    ${St("M188 144 Q176 142 164 148",p.vessel,2.4,'opacity="0.75"')}
+    ${both(St,"M116 150 Q112 166 120 172",p.soft,3.2)}
+    ${St("M100 139 L104 148 M102 142 L97 150",p.soft,2.0)}${St("M146 145 L142 154 M144 148 L151 156",p.soft,2.0)}
+    ${Ci(132,160,7.2,p.vessel,`stroke="${p.soft}" stroke-width="0.9"`)}${E(106,156,8.2,7.2,p.vessel,`stroke="${p.soft}" stroke-width="0.8"`)}${Ci(126,170,2.2,p.vessel)}
     ${vert(p,120,182,14,{rib:false})}
     ${couch(p,226)}`,
   over:"",
@@ -1116,22 +1172,109 @@ function annSvg(a, cls){
   const anc = tx > 120 ? "end" : (tx < 120 ? "start" : "middle");
   return `<g class="${cls}"><circle class="dot" cx="${x}" cy="${y}" r="2.4"/><line x1="${x}" y1="${y}" x2="${tx}" y2="${ty}"/><text x="${tx}" y="${ty-3}" text-anchor="${anc}">${t}</text></g>`;
 }
-function palFor(m){ const p = {...PAL[m]}; p.m = m; p.ct = m.startsWith("CT"); p.cect = m==="CTC"; return p; }
-/* view: {tpl, m, les, ann, o}  opts: {hl: 解剖クイズで強調する index} */
+/* CT 組織別標準 HU 値（WL/WW リアルタイム変換用） */
+const HU_CT = {bone:900,marrow:180,wm:28,gm:38,csf:10,fat:-100,soft:45,organ:55,air:-1000,lung:-800,blood:68,vessel:45,fluid:15,lig:50,disc:65,nucleus:65,cord:35,cart:60,lens:85};
+const HU_CTC = {...HU_CT, vessel:260, organ:115, gm:42};
+const WL_PRESETS = [
+  {id:"brain", label:"脳", wl:40, ww:80},
+  {id:"stroke", label:"脳梗塞", wl:35, ww:35},
+  {id:"sub", label:"硬膜下", wl:70, ww:200},
+  {id:"med", label:"縦隔・腹", wl:40, ww:350},
+  {id:"pa", label:"血管・肺動脈", wl:100, ww:650},
+  {id:"lung", label:"肺野", wl:-600, ww:1500},
+  {id:"bone", label:"骨", wl:500, ww:2000}
+];
+function huToHex(hu, wl, ww){
+  const v = Math.max(0, Math.min(255, Math.round(((hu - (wl - ww/2)) / Math.max(1, ww)) * 255)));
+  const h = v.toString(16).padStart(2, "0");
+  return `#${h}${h}${h}`;
+}
+function defaultWLWW(view){
+  if (view.m === "CTL") return {wl:-600, ww:1500};
+  if (view.m === "CTB") return {wl:500, ww:2000};
+  if (view.tpl && view.tpl.startsWith("head")) return {wl:40, ww:80};
+  return {wl:40, ww:350};
+}
+/* 病変の色（模式図用に塗った灰色）を代表 HU 値に戻してから、指定の WL/WW で描き直す。
+   1) その画像の基本パレットの組織色と一致する色は、その組織の標準 HU 値を使う
+   2) それ以外の灰色は、モダリティ・部位ごとの「明るさ → 代表 HU 値」の対応表で補間する
+   ※ 模式図の代表 HU 値による疑似表示であり、実際の DICOM 画像の CT 値を再現するものではない */
+const LES_HU_ANCHORS = {
+  "head":   [[0,-1000],[20,-800],[44,8],[80,20],[106,25],[122,28],[138,38],[166,52],[216,68],[228,80],[240,400],[255,1200]],
+  "headC":  [[0,-1000],[20,-800],[44,8],[80,20],[106,25],[122,28],[140,42],[166,52],[216,68],[239,260],[255,1000]],
+  "body":   [[0,-1000],[20,-800],[56,-100],[83,15],[105,45],[133,55],[216,70],[228,90],[240,400],[255,1200]],
+  "bodyC":  [[0,-1000],[20,-800],[56,-100],[83,15],[105,45],[133,60],[162,115],[200,170],[239,260],[248,400],[255,1000]],
+  "lung":   [[0,-1000],[44,-800],[162,-100],[198,45],[214,68],[255,900]],
+  "bone":   [[0,-1000],[10,-800],[74,-100],[92,45],[96,68],[140,180],[244,900],[255,1500]]
+};
+const EXACT_KEYS = {head:["blood","vessel","air","lung","bone","csf","gm","wm","marrow"], body:["blood","vessel","fluid","air","lung","bone","fat","soft","organ","marrow"]};
+function lesAnchorKey(view){
+  const head = /^(head|face)/.test(view.tpl||"");
+  if (view.m==="CTL") return "lung";
+  if (view.m==="CTB") return "bone";
+  if (view.m==="CTC") return head ? "headC" : "bodyC";
+  return head ? "head" : "body";
+}
+function lumToHU(lum, anchors){
+  if (lum <= anchors[0][0]) return anchors[0][1];
+  for (let i=1;i<anchors.length;i++){
+    const [l1,h1] = anchors[i-1], [l2,h2] = anchors[i];
+    if (lum <= l2) return h1 + (h2-h1) * (lum-l1) / Math.max(1, l2-l1);
+  }
+  return anchors[anchors.length-1][1];
+}
+function remapLesColors(svgStr, view, target){
+  if (!svgStr || !target) return svgStr || "";
+  const pal = PAL[view.m] || PAL.CT, hu = view.m==="CTC" ? HU_CTC : HU_CT, exact = {};
+  const key = lesAnchorKey(view), anchors = LES_HU_ANCHORS[key];
+  EXACT_KEYS[key.startsWith("head") ? "head" : "body"].slice().reverse().forEach(k => { if (pal[k] && hu[k]!=null) exact[pal[k].toLowerCase()] = hu[k]; });
+  return svgStr.replace(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, (m, hex) => {
+    const h6 = (hex.length === 3 ? hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2] : hex).toLowerCase();
+    const r = parseInt(h6.slice(0,2),16), g = parseInt(h6.slice(2,4),16), b = parseInt(h6.slice(4,6),16);
+    if (Math.abs(r-g) > 10 || Math.abs(g-b) > 10) return m;            /* 色付きの線などはそのまま */
+    const v = exact["#"+h6] != null ? exact["#"+h6] : lumToHU(Math.round((r+g+b)/3), anchors);
+    return huToHex(v, target.wl, target.ww);
+  });
+}
+/* 症例ごとの推奨 WL/WW（症例データのウィンドウ表記から読み取る。読めなければ部位・モダリティの標準） */
+function caseWLWW(view){
+  const m = /WL\s*(-?\d+)[^\/]*\/\s*WW\s*(\d+)(?:\s*[〜~]\s*(\d+))?/.exec(view.wl||"");
+  if (!m) return defaultWLWW(view);
+  const wl = +m[1], lo = +m[2], hi = m[3] ? +m[3] : lo;
+  const pr = WL_PRESETS.find(p => p.wl===wl && p.ww>=lo && p.ww<=hi);
+  if (pr) return {wl, ww:pr.ww};
+  const mid = (lo+hi)/2, step = mid>=100 ? 10 : 5;
+  return {wl, ww:Math.round(mid/step)*step};
+}
+function palFor(m, wlww){
+  const ct = m.startsWith("CT"), cect = m === "CTC";
+  if (ct && wlww) {
+    const huSrc = cect ? HU_CTC : HU_CT;
+    const p = {m, ct, cect, wlww};
+    for (const k in huSrc) p[k] = huToHex(huSrc[k], wlww.wl, wlww.ww);
+    return p;
+  }
+  const p = {...PAL[m]}; p.m = m; p.ct = ct; p.cect = cect; return p;
+}
+/* view: {tpl, m, les, ann, o}  opts: {hl: 解剖クイズで強調する index, wlww: {wl, ww}} */
 function renderView(view, opts={}){
-  const p = palFor(view.m);
+  const p = palFor(view.m, opts.wlww);
   const t = TPL[view.tpl].draw(p, view.o||{});
   const anat = opts.hl != null
     ? `<g class="quizmark"><circle cx="${t.anat[opts.hl][0]}" cy="${t.anat[opts.hl][1]}" r="7"/><circle cx="${t.anat[opts.hl][0]}" cy="${t.anat[opts.hl][1]}" r="2"/></g>`
     : t.anat.map(a => annSvg(a,"anat")).join("");
-  const id = ++CLIP, mr = !p.ct, amp = mr ? 0.10 : 0.13;
+  const id = ++CLIP, mr = !p.ct, amp = mr ? 0.095 : 0.125;
   const defs = `<defs><filter id="fx${id}" x="0" y="0" width="240" height="240" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-    <feGaussianBlur in="SourceGraphic" stdDeviation="${mr?0.75:0.55}" result="b"/>
+    <feGaussianBlur in="SourceGraphic" stdDeviation="${mr?0.72:0.52}" result="b"/>
     <feTurbulence type="fractalNoise" baseFrequency="${mr?0.7:0.95}" numOctaves="2" seed="${id%89}" result="t"/>
     <feColorMatrix in="t" type="matrix" values="0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1" result="g"/>
     <feComposite in="b" in2="g" operator="arithmetic" k1="0" k2="1" k3="${amp}" k4="${-amp/2}"/></filter>
-    <radialGradient id="vg${id}" cx="50%" cy="50%" r="60%"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${mr?0.5:0}"/></radialGradient></defs>`;
-  const body = `<rect width="240" height="240" fill="#000"/>${t.under}${fillKeys(typeof view.les==="function"?view.les(p):view.les,p)}${t.over}`;
+    <radialGradient id="vg${id}" cx="50%" cy="50%" r="60%"><stop offset="0.6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${mr?0.48:0}"/></radialGradient></defs>`;
+  /* 病変は「基本パレット」で塗った色を代表 HU 値に戻してから、指定の WL/WW で描き直す（二重変換を防ぐ） */
+  const pa = (p.ct && opts.wlww) ? palFor(view.m) : p;
+  let lesStr = fillKeys(typeof view.les==="function"?view.les(pa):view.les, pa);
+  if (p.ct && opts.wlww) lesStr = remapLesColors(lesStr, view, opts.wlww);
+  const body = `<rect width="240" height="240" fill="#000"/>${t.under}${lesStr}${t.over}`;
   return `<svg class="scan" viewBox="0 0 240 240" role="img" aria-label="${TPL[view.tpl].name}の模式図">${defs}<g filter="url(#fx${id})">${body}</g>${mr?`<rect width="240" height="240" fill="url(#vg${id})"/>`:""}${anat}${(view.ann||[]).map(a=>annSvg(a,"ann")).join("")}</svg>`;
 }
 function anatOf(tplName){ return TPL[tplName].draw(palFor("CT"),{}).anat; }
@@ -5555,6 +5698,174 @@ const SAFETY_REFS = "各項目は一般的な考え方です。実際の対応�
 
 </script>
 <script>
+/* v1.1：v1.0 再評価の反映
+   ・肺血栓塞栓症の緊急度の説明、急性膵炎の追加撮像相
+   ・「記載見直し日」と「根拠資料の確認日」を分ける
+   ・優先順位を考える判断問題（JUDGE）
+   ・安全管理に「妊娠の可能性」「被ばく低減・撮影範囲の最適化」を追加 */
+
+(function(){
+  const g = id => CASES.find(x=>x.id===id);
+
+  /* 肺血栓塞栓症 */
+  const pe = g("pe");
+  pe.sevCond = "血行動態不安定（持続性低血圧・ショック）や心肺不全を伴う場合は超緊急。血行動態が安定していても右室機能障害などを認める場合は、中リスク以上の可能性がある。臨床スコア、心筋障害マーカー、酸素化、全身状態とあわせて医師がリスクを評価する。CT の RV/LV 比だけで緊急度を決めない。";
+  pe.rep = ["騎乗血栓、主肺動脈〜葉動脈の大きな欠損","右室拡大（RV/LV 比の上昇）・中隔の偏位などの右心負荷を示す所見（リスク評価の材料として伝える）","撮影中の SpO2 低下・血圧低下・意識の変化"];
+  pe.refs = [{t:"2026 AHA/ACC/ACCP/ACEP/CHEST/SCAI/SHM/SIR/SVM/SVN Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults",org:"AHA/ACC ほか",y:"2026",item:"臨床カテゴリー（A〜E）によるリスク分類",doi:"10.1161/CIR.0000000000001415"}];
+
+  /* 急性膵炎：仮性動脈瘤・出血を疑うときの撮像相 */
+  const pa = g("pancreatitis");
+  const i = pa.tech.findIndex(t => t.startsWith("造影は膵実質相"));
+  pa.tech.splice(i+1, 0, "仮性動脈瘤や活動性出血が疑われる場合は、医師の判断で動脈相・ダイナミック CT を追加する。経過観察で液体貯留や壊死を評価する場合は、門脈相のみで十分なこともある");
+
+  /* 根拠資料の確認日（出典を確認した症例だけに付ける） */
+  const REF_CHECKED = {"pancreatitis":"2026-11-29","cerebellar-h":"2026-11-29","meningitis":"2026-11-29","cauda-equina":"2026-11-29","pe":"2026-11-29","cholangitis":null,"aaa-rupture":null};
+  CASES.forEach(c => {
+    c.revised = c.checked; delete c.checked;   /* 全症例共通：記載を見直した日 */
+    if (c.refs) c.refs.forEach(r => { r.checked = REF_CHECKED[c.id] || null; });
+  });
+})();
+
+/* ===== 判断問題：どちらも正しそうな選択肢から、優先すべき対応を選ぶ ===== */
+const JUDGE = [
+  {id:"pe", q:"肺動脈 CTA で両側の葉動脈に血栓と RV/LV 比の上昇がある。患者は会話ができ、血圧も保たれているが、撮影直後から SpO2 が下がり、顔色が悪くなってきた。最も優先すべき対応は？",
+    opts:["その場で患者の観察を続けながら人を呼び、所見と状態の変化を直ちに医師へ伝える","血圧が保たれているので、画像所見だけを通常の流れで報告する","下肢静脈相を追加で撮影してから、まとめて医師へ伝える","右心負荷があるので、技師の判断で酸素投与量を上げてから伝える"],
+    exp:"血行動態が安定していても右心負荷所見があれば中リスク以上の可能性があり、酸素化の悪化は急変のサインです。リスク評価と治療は医師が行うため、患者のそばを離れず、状態の変化とあわせて直ちに伝えます。"},
+  {id:"pe", q:"肺動脈 CTA で区域枝に小さな血栓がある。右心負荷所見はなく、患者は安定している。対応として最も適切なのは？",
+    opts:["所見を速やかに医師へ伝える（緊急度の判断は臨床情報とあわせて医師が行う）","右心負荷がないので報告しない","超緊急として救急コールを要請する","患者に肺塞栓があると説明して安心させる"],
+    exp:"小さな肺塞栓でも抗凝固療法の判断が必要なため、速やかに伝えます。一方で、画像だけで超緊急と決めるのではなく、リスク評価は医師に委ねます。"},
+  {id:"cerebellar-h", q:"小脳出血の患者。最初の CT では第4脳室は保たれていた。30 分後の再検査 CT の撮影中、呼びかけへの反応が鈍くなり、画像では第4脳室が圧排され側脳室が拡大し始めている。最も優先すべき対応は？",
+    opts:["撮影を最小限で終え、意識の変化と水頭症の進行を直ちに医師へ伝える","前回と比べた血腫の大きさを計測してから伝える","血腫の径が 3cm 未満なので経過観察と判断する","念のため MRI を追加で撮影してから伝える"],
+    exp:"神経学的悪化と第4脳室閉塞による水頭症は、緊急の脳神経外科的評価が必要な所見です。計測や追加撮影で報告を遅らせません。"},
+  {id:"ptx", q:"外傷患者の胸部 CT で右の気胸がある。撮影中、急に呼吸が苦しそうになり、血圧が下がってきた。画像では縦隔がわずかに左へ偏位している。最も優先すべき対応は？",
+    opts:["撮影を中断して人を呼び、緊張性気胸の可能性として直ちに医師へ伝える","残りの腹部の撮影を急いで終わらせてから伝える","肺野条件で気胸の大きさを計測してから伝える","深呼吸をしてもらい、落ち着くのを待つ"],
+    exp:"緊張性気胸は画像診断より処置が優先される病態です。撮影の完了や計測より、患者の安全と医師への連絡を優先します。"},
+  {id:"aaa-rupture", q:"腹痛の高齢者を CT 室へ搬送中に、血圧が急に下がり意識がもうろうとしてきた。腹部大動脈瘤破裂が疑われている。最も適切な対応は？",
+    opts:["その場で医師に状態の変化を伝え、CT を行うかどうかの判断を仰ぐ","予定どおり造影 CT を撮影してから医師に伝える","撮影条件を下げて急いで撮影する","状態が落ち着くまで CT 室の前で待つ"],
+    exp:"循環動態が不安定な場合は、CT のために治療を遅らせないことが重要です。撮影の可否は医師が判断します。"},
+  {id:"cholangitis", q:"発熱と黄疸の患者の CT で、総胆管結石と胆管拡張がある。撮影中に血圧が下がり、呼びかけへの反応が鈍くなった。最も優先すべき対応は？",
+    opts:["重症胆管炎（臓器障害）の可能性として、患者の状態とあわせて直ちに医師へ伝える","結石の大きさを計測し、報告書にまとめて伝える","MRCP を追加で予約してから伝える","胆管炎は軽症が多いので、通常の流れで報告する"],
+    exp:"血圧低下・意識障害は臓器障害のサインで、重症胆管炎では緊急の胆道ドレナージが必要になります。"},
+  {id:"stroke", q:"発症 1 時間の片麻痺の患者。単純 CT で出血はなく、hyperdense MCA sign がある。施設のプロトコルでは続けて CTA を撮ることになっている。最も適切な対応は？",
+    opts:["出血がないことと hyperdense MCA sign をすぐ医師へ伝え、プロトコルに沿って CTA の準備を進める","すべての画像の再構成が終わってから、まとめて医師へ伝える","主幹動脈閉塞は確実なので、技師の判断で CTA を省略して血管撮影室へ連絡する","MRI の DWI で確認してから伝える"],
+    exp:"血栓回収療法の判断は時間との勝負です。所見の共有と、プロトコルに沿った次の検査の準備を並行して進めます。検査の省略や変更は医師が判断します。"},
+  {id:"dissection-a", q:"胸痛の患者の造影 CT で、上行大動脈にフラップがあり、心嚢液も増えている。患者の血圧は保たれている。最も優先すべき対応は？",
+    opts:["Stanford A 型解離と心嚢液（タンポナーデの危険）として直ちに医師へ伝える","血圧が保たれているので、分枝の評価を終えてから伝える","偽フラップの可能性があるので、心電図同期で撮り直してから伝える","下肢まで撮像範囲を追加してから伝える"],
+    exp:"A 型解離と心嚢液は緊急手術を考える所見です。偽フラップを疑う場合も、再撮影の判断は報告したうえで医師が行います。"}
+];
+
+/* ===== 安全管理の追加 ===== */
+SAFETY.push(
+  {id:"pregnancy", t:"妊娠の可能性がある患者の放射線検査",
+    pts:["妊娠可能年齢の女性では、検査前に妊娠の可能性を施設の手順（問診・最終月経・妊娠反応など）で確認する","妊娠の可能性がある場合は検査前に医師へ伝え、検査の必要性と代わりの検査（超音波・MRI など）を医師が判断する","救急で必要と判断された検査は、妊娠を理由に不必要に遅らせない。撮影範囲を必要最小限にし、条件を最適化する","確認した内容と判断の経過を記録する"]},
+  {id:"dose", t:"被ばく低減・撮影範囲の最適化",
+    pts:["検査目的と撮影範囲を確認し、目的外の部位を含めない（位置決め画像で範囲を調整する）","正しいセンタリングと AEC（自動露出機構）の適切な使用、逐次近似再構成などで、画質を保ちながら線量を最適化する","多時相撮影は目的に必要な相に限る（追加の相は医師の指示で）","小児・若年者・妊娠の可能性がある患者では特に配慮する","CTDIvol・DLP を記録し、施設の診断参考レベル（DRL）と比べて見直す"]}
+);
+
+</script>
+<script>
+/* v1.2：v1.1 再評価の反映
+   ・肺血栓塞栓症の表現を 2026 年の臨床カテゴリー分類に合わせる
+   ・代表的な超緊急疾患の緊急度説明を追加
+   ・重要症例の根拠資料を追加し、正式リンクを付ける
+   ・安全管理：妊娠確認の対象、DRL の位置づけ */
+
+(function(){
+  const g = id => CASES.find(x=>x.id===id);
+  const CHK = "2026-11-29";
+  const doi = d => "https://doi.org/" + d;
+
+  /* ---------- 肺血栓塞栓症 ---------- */
+  g("pe").sevCond = "血行動態不安定（持続性低血圧・ショック）や心肺不全を伴う場合は超緊急。右室機能障害はリスク評価の重要な要素であり、臨床スコア、心筋障害マーカー、酸素化、血行動態などとあわせて医師が総合的にカテゴリー分類する。CT の RV/LV 比だけで緊急度を決めない。";
+  const j = JUDGE.find(x => x.id==="pe" && x.q.includes("両側の葉動脈"));
+  if (j) j.exp = "右室機能障害はリスク評価の重要な要素で、酸素化の悪化は急変のサインです。カテゴリー分類と治療は医師が臨床情報とあわせて行うため、患者のそばを離れず、状態の変化とあわせて直ちに伝えます。";
+
+  /* ---------- 代表的な超緊急疾患の緊急度説明 ---------- */
+  const COND = {
+    "stroke":"主幹動脈閉塞（hyperdense MCA sign、CTA での途絶）、発症（最終健常確認）からの時間、早期虚血変化の範囲は、血栓溶解療法・血栓回収療法の適応に関わる。疑った時点で超緊急として扱い、施設の脳卒中プロトコルで時間を最優先する。",
+    "basilar-occlusion":"脳底動脈閉塞は意識障害・四肢麻痺に進みうるため、疑った時点で超緊急。発症からの時間と閉塞部位は血栓回収療法の判断に関わる。",
+    "sah":"再出血は発症早期に多く、致死的になりうる。急性水頭症（脳室拡大）や脳ヘルニアの所見があれば、さらに緊急度が高い。疑った時点で超緊急として、安静を保ち直ちに伝える。",
+    "ich":"血腫の増大は発症早期に多い。脳室穿破・水頭症・正中偏位・脳ヘルニアの所見、抗凝固薬の内服は緊急度を上げる。",
+    "asdh":"正中偏位・脳槽の消失・脳ヘルニアの所見、意識レベルの低下があれば超緊急（緊急手術の判断）。抗凝固薬の内服にも注意。",
+    "edh":"意識清明期のあと急に悪化しうる。血腫が大きい、正中偏位、意識の変化があれば超緊急。",
+    "herniation":"脳槽の消失・瞳孔不同・意識低下・呼吸の変化は、数分〜数時間で致死的になりうる超緊急のサイン。",
+    "dissection-a":"上行大動脈に及ぶ解離（Stanford A 型）は、心タンポナーデ・破裂・冠動脈や頸動脈の灌流障害を起こしうるため、緊急手術を考える超緊急。心嚢液・破裂の所見があればさらに緊急度が高い。",
+    "tai":"大動脈峡部の損傷は破裂の危険があり、縦隔血腫・仮性動脈瘤があれば超緊急。",
+    "pericardial":"心嚢液の量が多い、血性、循環が不安定（心タンポナーデ）の場合は超緊急。少量で安定していれば緊急度は下がる。",
+    "gi-bleed":"活動性出血（造影剤の血管外漏出）、循環動態の不安定、出血量の多さ（輸血が必要な貧血など）があれば超緊急。内視鏡・血管内治療（塞栓術）・手術の判断に関わる。",
+    "sma-occlusion":"腸管虚血は時間とともに壊死・穿孔へ進む。腸管壁の造影不良、壁内ガス、門脈ガス、遊離ガスは虚血・壊死・穿孔を示す所見で、疑った時点で超緊急。",
+    "perforation":"遊離ガスの量が多い、汎発性腹膜炎、敗血症性ショックを伴う場合は超緊急。少量で限局していても、緊急の判断が必要。",
+    "strangulation":"腸管壁の造影不良・whirl sign・腹水の増加は絞扼（血流障害）を示し、壊死を防ぐため超緊急。",
+    "epiglottitis":"気道の狭小化・呼吸困難・流涎は窒息の危険があり超緊急。CT 室で仰臥位にすると悪化しうるため、撮影の可否は医師が判断する。",
+    "cspine-fx":"脱臼・不安定骨折・脊柱管の狭窄は脊髄損傷の危険があり、頸椎の固定を保ったまま超緊急として扱う。",
+    "pelvic-fx":"造影剤の血管外漏出（活動性出血）や循環動態の不安定があれば超緊急（塞栓術・創外固定の判断）。安定した単純な骨折では緊急度が下がる。",
+    "ectopic":"破裂・腹腔内出血・ショックを伴う場合は超緊急。"
+  };
+  Object.entries(COND).forEach(([id,t]) => { const c = g(id); if (c) c.sevCond = t; });
+
+  /* ---------- 根拠資料（正式リンク付き） ---------- */
+  const R = {
+    AIS:{t:"2026 Guideline for the Early Management of Patients With Acute Ischemic Stroke",org:"AHA/ASA",y:"2026",item:"急性期の画像評価と再灌流療法",doi:"10.1161/STR.0000000000000513"},
+    SAH:{t:"2023 Guideline for the Management of Patients With Aneurysmal Subarachnoid Hemorrhage",org:"AHA/ASA",y:"2023",item:"診断と初期管理",doi:"10.1161/STR.0000000000000436"},
+    AORTA:{t:"2022 ACC/AHA Guideline for the Diagnosis and Management of Aortic Disease",org:"ACC/AHA",y:"2022",item:"急性大動脈症候群・大動脈瘤の画像評価",doi:"10.1161/CIR.0000000000001106"},
+    AMI:{t:"Acute mesenteric ischemia: updated guidelines of the World Society of Emergency Surgery",org:"WSES（世界救急外科学会）",y:"2022",item:"診断（CT 血管撮影）と治療",doi:"10.1186/s13017-022-00443-x"},
+    TG18:{t:"Tokyo Guidelines 2018: diagnostic criteria and severity grading of acute cholangitis",org:"Tokyo Guidelines Revision Committee",y:"2018",item:"診断基準と重症度判定",doi:"10.1002/jhbp.512"}
+  };
+  const set = (id, ref) => { const c = g(id); if (!c) return; c.refs = (c.refs||[]).filter(r => r.t!==ref.t); c.refs.push({...ref, checked:CHK}); };
+  ["stroke","basilar-occlusion"].forEach(id => set(id, R.AIS));
+  set("sah", R.SAH);
+  ["dissection-a","dissection-b","imh","taa"].forEach(id => set(id, R.AORTA));
+  const aa = g("aaa-rupture"); aa.refs = [{...R.AORTA, item:"破裂が疑われる腹部大動脈瘤の画像評価", checked:CHK}];
+  set("sma-occlusion", R.AMI);
+  g("cholangitis").refs = [{...R.TG18, item:"重症度分類と胆道ドレナージの時期", checked:CHK}];
+  /* 既存の資料にも確認日とリンクを付ける */
+  g("meningitis").refs.forEach(r => { r.url = "https://www.nice.org.uk/guidance/ng240"; });
+  CASES.forEach(c => (c.refs||[]).forEach(r => { if (r.doi && !r.url) r.url = doi(r.doi); }));
+})();
+
+/* ---------- 安全管理：妊娠確認と DRL ---------- */
+(function(){
+  const preg = SAFETY.find(s => s.id==="pregnancy");
+  preg.pts = ["妊娠確認は、検査部位・照射範囲・予測される胎児被ばくに応じて、施設のスクリーニング手順に従う（胸部・四肢・頭頸部など胎児被ばくが無視できる検査と、腹部・骨盤など胎児が照射範囲に入る検査では対応が異なる）",
+    "妊娠の可能性を確認する場合は、患者のプライバシーに配慮する（周囲に聞こえない場所・聞き方）",
+    "医学的に必要な救急検査は妊娠を理由に一律に延期せず、医師の判断のもと撮影範囲と条件を最適化する",
+    "妊娠の可能性がある場合や代わりの検査（超音波・MRI など）を考える場合は、医師へ伝えて判断を仰ぐ",
+    "確認した内容と判断の経過を記録する"];
+  const dose = SAFETY.find(s => s.id==="dose");
+  dose.pts = dose.pts.map(t => t.startsWith("CTDIvol・DLP") ? "CTDIvol・DLP を記録し、施設の線量を診断参考レベル（DRL）と比べて見直す" : t);
+  dose.pts.push("DRL は個々の患者に対する線量上限ではなく、施設・プロトコル単位で線量の分布を評価し、最適化するための指標である。診断に必要な画質を確保しながら、定期的に線量を見直す（体格の大きい患者などで DRL を超えること自体は誤りではない）");
+  dose.ref = {t:"日本の診断参考レベル（2025年版）（Japan DRLs 2025）", org:"医療被ばく研究情報ネットワーク（J-RIME）", y:"2025", url:"https://j-rime.qst.go.jp/report/JapanDRLs2025_ja.pdf", checked:"2026-11-29"};
+})();
+
+</script>
+<script>
+/* v1.4：v1.3 再評価の反映（画像学習機能の完成版）
+   ・急性期脳梗塞：静注血栓溶解療法を追加画像で遅らせない／hyperdense MCA sign は示唆所見
+   ・馬尾症候群の表現 */
+(function(){
+  const g = id => CASES.find(x=>x.id===id);
+  const st = g("stroke");
+  st.ct = st.ct.map(t => t.startsWith("hyperdense MCA sign") ? "hyperdense MCA sign（閉塞血管内の血栓による線状の高吸収）：主幹動脈閉塞を示唆する間接所見であり、単独では閉塞を確定しない（CTA などで確認する）" : t);
+  st.rep = st.rep.map(t => t.startsWith("hyperdense MCA sign") ? "主幹動脈閉塞を示唆する所見（hyperdense MCA sign）や広範な early CT sign" : t);
+  st.tech.push("血栓回収療法の適応判断には CTA・MRA が重要であるが、静注血栓溶解療法の適応がある場合は、その開始を CTA などの追加画像検査で遅らせない。施設の脳卒中プロトコルに従い、医師への所見共有と次の検査の準備を並行して進める");
+  st.sevCond = "主幹動脈閉塞を示唆する所見（hyperdense MCA sign、CTA での途絶）、発症（最終健常確認）からの時間、早期虚血変化の範囲は、血栓溶解療法・血栓回収療法の適応に関わる。疑った時点で超緊急として扱い、施設の脳卒中プロトコルで時間を最優先する。静注血栓溶解療法の適応がある場合は、追加の画像検査でその開始を遅らせない。";
+  if (typeof PT!=="undefined") PT["stroke"] = "出血の有無と、主幹動脈閉塞を示唆する所見（hyperdense MCA sign など）";
+  const j = JUDGE.find(x => x.id==="stroke");
+  if (j){
+    j.q = "発症 1 時間の片麻痺の患者。単純 CT で出血はなく、主幹動脈閉塞を示唆する hyperdense MCA sign がある。施設のプロトコルでは続けて CTA を撮ることになっている。最も適切な対応は？";
+    j.opts = ["出血がないことと主幹動脈閉塞を示唆する所見をすぐ医師へ伝え、静注血栓溶解療法の判断を妨げないよう、プロトコルに沿って CTA の準備を並行して進める",
+      "CTA で主幹動脈閉塞を確定させてから、まとめて医師へ伝える",
+      "hyperdense MCA sign があれば閉塞は確実なので、技師の判断で CTA を省略して血管撮影室へ連絡する",
+      "MRI の DWI で梗塞を確認してから伝える"];
+    j.exp = "hyperdense MCA sign は主幹動脈閉塞を示唆する間接所見で、単独では確定しません。血栓回収療法の判断には CTA などが重要ですが、静注血栓溶解療法の適応がある場合は、その開始を追加画像で遅らせてはいけません。所見の共有と次の検査の準備を並行して進め、検査の省略・変更は医師が判断します。";
+  }
+  const ce = g("cauda-equina");
+  ce.techQ.exp = "馬尾症候群は緊急疾患で、疑った時点で速やかに MRI と専門医の評価につなげます。除圧はできるだけ早く行います。WFNS は 48 時間以内、可能なら 24 時間以内を推奨していますが、48 時間まで待ってよいという意味ではありません。";
+  ce.tech = ce.tech.map(t => t.startsWith("馬尾症候群は緊急疾患。") ? "馬尾症候群は緊急疾患。疑った時点で速やかに MRI と専門医の評価につなげる。除圧はできるだけ早く行う。WFNS は 48 時間以内、可能なら 24 時間以内を推奨しているが、48 時間まで待ってよいという意味ではない" : t);
+  CASES.forEach(c => { if (["stroke","cauda-equina"].includes(c.id)) c.revised = "2026-11-29"; });
+})();
+</script>
+<script>
 /* ===== 準備 ===== */
 CASES.sort((a,b) => REGIONS.indexOf(a.reg) - REGIONS.indexOf(b.reg));
 const BY_ID = Object.fromEntries(CASES.map(c => [c.id, c]));
@@ -5632,7 +5943,7 @@ function abilityOf(q){
   if (q.kind==="画像 → 疾患") return q.c.v[0].m.startsWith("CT") ? "CT 画像所見" : "MRI 画像所見";
   if (q.kind==="症状 → 疾患") return "症状から考える";
   if (q.kind==="撮像のポイント") return "撮像の知識";
-  if (q.kind==="緊急所見への対応") return "緊急所見への対応";
+  if (q.kind==="緊急所見への対応" || q.kind==="優先すべき対応") return "緊急所見への対応";
   if (q.kind==="医師に伝えるポイント") return "医師への報告";
   return q.kind;
 }
@@ -5704,7 +6015,7 @@ function renderList(){
 }
 $("#q").addEventListener("input", e => { query = e.target.value.trim(); renderList(); });
 function openCase(id){ if (!matches(BY_ID[id])){ preset="all"; region="すべて"; mod="すべて"; query=""; const q=$("#q"); if(q) q.value=""; renderPreset(); renderFilters(); renderModFilter(); }
-  current = id; const i = BY_ID[id].v.findIndex(modHit); viewIdx = i<0 ? 0 : i; renderList(); renderDetail(); }
+  current = id; const i = BY_ID[id].v.findIndex(modHit); viewIdx = i<0 ? 0 : i; customWLWW = null; renderList(); renderDetail(); }
 const li = arr => `<ul>${arr.map(x=>`<li>${x}</li>`).join("")}</ul>`;
 /* 鑑別に書かれた名前が収録症例にあればリンクにする */
 const normName = s => s.replace(/（[^）]*）/g,"").replace(/\([^)]*\)/g,"").replace(/[\s　]/g,"");
@@ -5726,8 +6037,59 @@ function findCaseByName(d, selfId){
 }
 const ddxHtml = c => `<ul>${c.ddx.map(d => { const t = findCaseByName(d, c.id);
   return `<li>${t ? `<button class="ddxlink" data-go="${t.id}">${d}</button>` : d}</li>`; }).join("")}</ul>`;
+/* 実画像参照（Radiopaedia / Open-i）用の英語検索語マップ */
+const RAD_EN = {
+  stroke:"acute ischemic stroke MCA CT MRI", lacunar:"lacunar infarct MRI", ich:"hypertensive putaminal hemorrhage CT",
+  thalamic:"thalamic hemorrhage CT", "cerebellar-h":"cerebellar hemorrhage CT", "pontine-h":"pontine hemorrhage CT",
+  sah:"subarachnoid hemorrhage CT", asdh:"acute subdural hematoma CT", edh:"epidural hematoma CT",
+  csdh:"chronic subdural hematoma CT", contusion:"cerebral contusion CT", dai:"diffuse axonal injury MRI",
+  "skull-fx":"skull fracture pneumocephalus CT", hydro:"acute obstructive hydrocephalus CT", gbm:"glioblastoma MRI",
+  "brain-mets":"brain metastases MRI", meningioma:"meningioma MRI", abscess:"cerebral abscess DWI MRI",
+  hsv:"herpes simplex encephalitis MRI", ms:"multiple sclerosis MRI", cvst:"cerebral venous sinus thrombosis CT",
+  pres:"posterior reversible encephalopathy syndrome MRI", sinusitis:"acute sinusitis CT", blowout:"orbital blowout fracture CT",
+  pta:"peritonsillar abscess CT", rpa:"retropharyngeal abscess CT", "ica-dissection":"internal carotid artery dissection CTA MRI",
+  epiglottitis:"acute epiglottitis CT", lhnp:"lumbar disc herniation MRI", lss:"lumbar spinal stenosis MRI",
+  "osteoporotic-fx":"osteoporotic vertebral compression fracture MRI", "burst-fx":"vertebral burst fracture CT",
+  spondylodiscitis:"spondylodiscitis MRI", "spine-mets":"spinal metastases MRI", "cspine-fx":"cervical spine fracture dislocation CT",
+  ccs:"central cord syndrome cervical spine MRI", seh:"spinal epidural hematoma MRI", "pelvic-fx":"pelvic ring fracture CT",
+  fnf:"femoral neck fracture CT MRI", onfh:"avascular necrosis femoral head MRI", acl:"anterior cruciate ligament tear MRI",
+  meniscus:"meniscal tear knee MRI", tpf:"tibial plateau fracture CT", rcuff:"rotator cuff tear supraspinatus MRI",
+  "dissection-a":"Stanford type A aortic dissection CTA", "dissection-b":"Stanford type B aortic dissection CTA",
+  taa:"thoracic aortic aneurysm impending rupture CT", pe:"acute pulmonary embolism CTPA", ptx:"tension pneumothorax CT",
+  hemothorax:"hemothorax CT", "rib-fx":"rib fractures pulmonary contusion CT", "lobar-pneumonia":"lobar pneumonia CT",
+  aspiration:"aspiration pneumonia CT", ip:"idiopathic pulmonary fibrosis acute exacerbation CT",
+  "viral-pneumonia":"COVID-19 viral pneumonia CT", tb:"pulmonary tuberculosis CT", "lung-ca":"lung cancer CT",
+  copd:"pulmonary emphysema COPD CT", "pulm-edema":"cardiogenic pulmonary edema CT", effusion:"pleural effusion CT",
+  pericardial:"pericardial effusion cardiac tamponade CT", pneumomediastinum:"pneumomediastinum CT",
+  boerhaave:"Boerhaave syndrome esophageal perforation CT", empyema:"empyema split pleura sign CT",
+  perforation:"gastrointestinal perforation pneumoperitoneum CT", strangulation:"closed loop strangulated small bowel obstruction CT",
+  sbo:"small bowel obstruction CT", appendicitis:"acute appendicitis CT", diverticulitis:"colonic diverticulitis CT",
+  cholecystitis:"acute cholecystitis CT", cholangitis:"choledocholithiasis acute cholangitis CT MRCP",
+  pancreatitis:"acute necrotizing pancreatitis CT", hcc:"hepatocellular carcinoma CT MRI", "liver-abscess":"pyogenic liver abscess CT",
+  "liver-injury":"hepatic laceration trauma CT", "spleen-injury":"splenic laceration trauma CT", "kidney-injury":"renal laceration trauma CT",
+  "ureter-stone":"ureteral calculus hydronephrosis CT", pyelonephritis:"acute pyelonephritis CT",
+  "aaa-rupture":"ruptured abdominal aortic aneurysm CT", "sma-occlusion":"acute mesenteric ischemia SMA occlusion CT",
+  "ischemic-colitis":"ischemic colitis CT", intussusception:"intussusception CT", "sigmoid-volvulus":"sigmoid volvulus CT",
+  "obturator-hernia":"obturator hernia CT", crc:"colorectal carcinoma CT", "pancreatic-ca":"pancreatic ductal adenocarcinoma CT",
+  rcc:"renal cell carcinoma CT", enterocolitis:"infectious colitis CT", "psoas-abscess":"psoas abscess CT",
+  "ovarian-torsion":"ovarian torsion CT MRI", ectopic:"ruptured ectopic pregnancy CT", myoma:"uterine leiomyoma MRI",
+  fournier:"Fournier gangrene CT", "art-metal":"metal streak artifact CT", "art-bh":"beam hardening artifact CT",
+  "art-motion":"motion ghosting artifact MRI", "art-susc":"susceptibility artifact MRI", "art-chem":"chemical shift artifact MRI",
+  "art-alias":"aliasing wrap around artifact MRI", "art-ring":"ring artifact CT", "art-gibbs":"Gibbs truncation artifact MRI",
+  "art-magic":"magic angle artifact MRI", "art-zipper":"zipper artifact MRI"
+};
+function extSearchQuery(c, v){
+  if (RAD_EN[c.id]) return RAD_EN[c.id];
+  const mod = v.m.startsWith("CT") ? "CT" : "MRI";
+  return `${c.name.replace(/（[^）]*）/g,"")} ${mod}`;
+}
+let customWLWW = null;
+
 function renderDetail(){
   const c = BY_ID[current], v = c.v[viewIdx];
+  const isCT = v.m.startsWith("CT");
+  const defW = isCT ? caseWLWW(v) : null;
+  const curW = isCT ? (customWLWW || defW) : null;
   const mods = [...new Set(c.v.map(x=>x.m.startsWith("CT")?"CT":"MRI"))].join(" / ");
   $("#detail").innerHTML = `
     <div class="dhead"><h2>${c.name}</h2>
@@ -5741,7 +6103,7 @@ function renderDetail(){
     </div>
     <div class="dgrid">
       <div class="imgpanel">
-        <div class="scanwrap" id="scan" role="button" tabindex="0" aria-label="画像を拡大する">${renderView(v)}<span class="schem">模式図</span></div>
+        <div class="scanwrap" id="scan" role="button" tabindex="0" aria-label="画像を拡大する">${renderView(v, isCT ? {wlww:curW} : {})}<span class="schem">模式図</span></div>
         ${c.v.length>1 ? `<div class="imgtools">${c.v.map((x,i)=>`<button class="chip" aria-pressed="${i===viewIdx}" data-i="${i}">${x.label||MOD_NAME[x.m]}</button>`).join("")}</div>` : ""}
         <div class="layer">
           <button class="find" id="tgAnn" aria-pressed="${showAnn}">所見</button>
@@ -5750,7 +6112,24 @@ function renderDetail(){
         <p class="tplname">${v.label||MOD_NAME[v.m]} ・ ${TPL[v.tpl].name}</p>
         <p class="wl">${v.wl||""}${v.wl ? "（数値は目安。装置・施設のプロトコルに従う）" : ""}</p>
         <p class="caption">${v.cap}</p>
-        ${SUBTLE.has(c.id) ? `<p class="subtle-note strong">注意：この模式図は所見を強調して描いています。実際の画像では極めて淡い変化で、ノイズやアーチファクトに埋もれていることがあります。</p>` : `<p class="subtle-note">模式図は所見を分かりやすく強調しています。実際の画像はコントラストが低く、ノイズを含みます。</p>`}
+        ${SUBTLE.has(c.id) ? `<p class="subtle-note strong">注意：この模式図は所見を強調して描いています。実際の画像では極めて淡い変化で、ノイズやアーチファクトに埋もれていることがあります。実際の画像と同じ濃度・ノイズ・空間分解能を再現したものではありません。</p>` : `<p class="subtle-note">模式図は所見を分かりやすく強調しています。実際の画像と同じ濃度・ノイズ・空間分解能を再現したものではありません。実際の画像はコントラストが低く、ノイズを含みます。</p>`}
+        ${isCT ? `<div class="wlbox" id="wlbox">
+          <div class="wlhead"><b>CT ウィンドウ操作（疑似WL/WW）</b><span class="wlval" id="wlval">WL ${curW.wl} / WW ${curW.ww}</span></div>
+          <div class="wlpresets">${WL_PRESETS.map(pr=>`<button type="button" data-wl="${pr.wl}" data-ww="${pr.ww}" aria-pressed="${curW.wl===pr.wl && curW.ww===pr.ww}">${pr.label}</button>`).join("")}<button type="button" id="wlReset" title="この症例データに登録した推奨 WL/WW に戻す">この症例の推奨値</button></div>
+          <div class="wlsliders">
+            <label for="wlRange">WL</label><input id="wlRange" type="range" min="-800" max="700" step="5" value="${curW.wl}"><span class="num" id="wlNum">${curW.wl}</span>
+            <label for="wwRange">WW</label><input id="wwRange" type="range" min="20" max="2500" step="10" value="${curW.ww}"><span class="num" id="wwNum">${curW.ww}</span>
+          </div>
+          <p class="wlnote">初期表示は、この症例に登録した推奨条件（WL ${defW.wl} / WW ${defW.ww}）です。模式図の各組織・病変に代表的な CT 値を割り当てた疑似表示であり、実際の DICOM 画像のウィンドウ操作や CT 値を再現するものではありません。</p>
+        </div>` : ""}
+        <div class="extrefs">
+          <span class="extlab">実画像で確認する（外部サイト・英語で実症例を検索）</span>
+          <div class="extbtns">
+            <a href="https://radiopaedia.org/search?q=${encodeURIComponent(extSearchQuery(c,v))}" target="_blank" rel="noopener noreferrer">Radiopaedia で検索 ↗</a>
+            <a href="https://openi.nlm.nih.gov/gridquery?q=${encodeURIComponent(extSearchQuery(c,v))}" target="_blank" rel="noopener noreferrer">Open-i (NIH) で検索 ↗</a>
+          </div>
+          <p class="extnote">検索結果は、症例・撮像条件・時期がこのアプリの症例と異なることがあり、同じ条件の画像とは限りません。外部の画像を講演スライドや配布資料に転載するときは、各サイトの利用条件と著作権を確認してください。</p>
+        </div>
       </div>
       <div class="sections">
         <section><h3>典型的な症状・背景</h3>${li(c.sx)}
@@ -5763,8 +6142,8 @@ function renderDetail(){
         <section class="alert"><h3>見逃し注意・すぐ医師に伝えたい所見</h3>${li(c.rep)}
           <p class="hint" style="margin:8px 0 0"><button class="linkbtn" id="toFlow">異常に気づいたときの行動の流れ（安全管理）を見る</button></p></section>
         <section><h3>鑑別・まぎらわしいもの</h3>${ddxHtml(c)}</section>
-        <section class="refs"><h3>根拠・参考資料</h3>${c.refs ? `<ul>${c.refs.map(r=>`<li>${esc(r.t)}<br><span class="meta">${esc(r.org)}・${esc(r.y)}年／参照：${esc(r.item)}${r.doi?`／doi: ${esc(r.doi)}`:""}</span></li>`).join("")}</ul>` : `<p class="hint">この症例の個別の出典は未登録です（監修時に追加予定）。一般的な教科書的知識に基づく学習用の記載です。</p>`}
-          <p class="meta" style="font-size:.78rem;color:var(--muted)">最終確認日：${c.checked||"—"}</p></section>
+        <section class="refs"><h3>根拠・参考資料</h3>${c.refs ? `<ul>${c.refs.map(r=>`<li>${r.url && /^https:\/\//.test(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.t)}</a>` : esc(r.t)}<br><span class="meta">${esc(r.org)}・${esc(r.y)}年／参照：${esc(r.item)}${r.doi?`／doi: ${esc(r.doi)}`:""}</span><br><span class="refst ${r.checked?"ok":""}">${r.checked ? `根拠資料：確認済み（確認日 ${esc(r.checked)}）` : "根拠資料：登録済み・内容の照合は未確認"}</span></li>`).join("")}</ul>` : `<p class="hint"><span class="refst">根拠資料：未登録</span>　この症例の個別の出典はまだ登録していません（監修時に追加予定）。一般的な教科書的知識に基づく学習用の記載です。</p>`}
+          <p class="meta" style="font-size:.78rem;color:var(--muted)">記載見直し日：${c.revised||"—"}（記載内容を見直した日。根拠資料との照合日ではありません）</p></section>
       </div>
     </div>
     <div class="casenav">${(() => { const L = CASES.filter(matches), i = L.findIndex(x=>x.id===c.id), pv = i>0?L[i-1]:null, nx = i>=0&&i<L.length-1?L[i+1]:null;
@@ -5775,7 +6154,30 @@ function renderDetail(){
   $("#toFlow").onclick = () => showView("safety");
   $("#tgAnn").onclick = () => { showAnn = !showAnn; $("#tgAnn").setAttribute("aria-pressed", showAnn); applyLayers(); };
   $("#tgAnat").onclick = () => { showAnat = !showAnat; $("#tgAnat").setAttribute("aria-pressed", showAnat); applyLayers(); };
-  $("#detail").querySelectorAll(".imgtools .chip").forEach(b => b.onclick = () => { viewIdx = +b.dataset.i; renderDetail(); });
+  $("#detail").querySelectorAll(".imgtools .chip").forEach(b => b.onclick = () => { viewIdx = +b.dataset.i; customWLWW = null; renderDetail(); });
+  if (isCT && $("#wlbox")) {
+    const updateWL = (wl, ww) => {
+      customWLWW = {wl, ww};
+      $("#wlval").textContent = `WL ${wl} / WW ${ww}`;
+      $("#wlRange").value = wl; $("#wlNum").textContent = wl;
+      $("#wwRange").value = ww; $("#wwNum").textContent = ww;
+      $("#wlbox").querySelectorAll(".wlpresets button[data-wl]").forEach(b => b.setAttribute("aria-pressed", (+b.dataset.wl===wl && +b.dataset.ww===ww)));
+      $("#scan").innerHTML = `${renderView(v, {wlww:customWLWW})}<span class="schem">模式図</span>`;
+      applyLayers();
+    };
+    $("#wlRange").oninput = () => updateWL(+$("#wlRange").value, +$("#wwRange").value);
+    $("#wwRange").oninput = () => updateWL(+$("#wlRange").value, +$("#wwRange").value);
+    $("#wlbox").querySelectorAll(".wlpresets button[data-wl]").forEach(b => b.onclick = () => updateWL(+b.dataset.wl, +b.dataset.ww));
+    $("#wlReset").onclick = () => {
+      customWLWW = null;
+      $("#wlval").textContent = `WL ${defW.wl} / WW ${defW.ww}`;
+      $("#wlRange").value = defW.wl; $("#wlNum").textContent = defW.wl;
+      $("#wwRange").value = defW.ww; $("#wwNum").textContent = defW.ww;
+      $("#wlbox").querySelectorAll(".wlpresets button[data-wl]").forEach(b => b.setAttribute("aria-pressed", (+b.dataset.wl===defW.wl && +b.dataset.ww===defW.ww)));
+      $("#scan").innerHTML = `${renderView(v, {wlww:defW})}<span class="schem">模式図</span>`;
+      applyLayers();
+    };
+  }
   const nav = id => { openCase(id); $("#detail").scrollIntoView({behavior:"smooth", block:"start"}); };
   $("#detail").querySelectorAll(".ddxlink").forEach(b => b.onclick = () => nav(b.dataset.go));
   { const L = CASES.filter(matches), i = L.findIndex(x=>x.id===c.id);
@@ -5787,9 +6189,11 @@ function renderDetail(){
 }
 let zoomReturn = null;
 function openZoom(c, v){
-  $("#zoomimg").innerHTML = renderView(v);
+  const zOpts = v.m.startsWith("CT") ? {wlww:(customWLWW || caseWLWW(v))} : {};
+  $("#zoomimg").innerHTML = renderView(v, zOpts);
   const svg = $("#zoomimg svg"); svg.classList.toggle("show-ann", showAnn); svg.classList.toggle("show-anat", showAnat);
-  $("#zoomcap").textContent = `${c.name}（${v.label||MOD_NAME[v.m]}）`;
+  const wlTxt = zOpts.wlww ? ` ・ WL ${zOpts.wlww.wl} / WW ${zOpts.wlww.ww}` : "";
+  $("#zoomcap").textContent = `${c.name}（${v.label||MOD_NAME[v.m]}${wlTxt}）`;
   zoomReturn = document.activeElement; $("#zoom").hidden = false; $("#zoomClose").focus();
 }
 function closeZoom(){ $("#zoom").hidden = true; if (zoomReturn) zoomReturn.focus(); }
@@ -5868,7 +6272,7 @@ function pointQ(c){
 }
 let rRegion = "すべて";
 function renderRSetup(){
-  $("#rsetup").innerHTML = `<fieldset><legend>範囲（対応 ${CASES.filter(c=>c.repQ).length} 問・伝えるポイント ${Object.keys(PT).length} 問から 10 問）</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===rRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>${scopeHtml()}`;
+  $("#rsetup").innerHTML = `<fieldset><legend>範囲（対応 ${CASES.filter(c=>c.repQ).length} 問・伝えるポイント ${CASES.filter(c=>PT[c.id]).length} 問・優先すべき対応 ${JUDGE.length} 問から 10 問）</legend><div class="filters">${["すべて",...REGIONS].map(r=>`<button class="chip" aria-pressed="${r===rRegion}" data-r="${r}">${r}</button>`).join("")}</div></fieldset>${scopeHtml()}`;
   bindScope($("#rsetup"), "report");
   $("#rsetup").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { rRegion = b.dataset.r; renderRSetup(); startQuiz("report"); });
 }
@@ -5882,7 +6286,11 @@ function buildPool(mode){
     const inR = c => (rRegion==="すべて" || c.reg===rRegion) && inScope(c);
     const act = CASES.filter(c=>c.repQ && inR(c)).map(c => ({kind:"緊急所見への対応", c, img:renderView(c.v[0]), ann:true, ...repDiversify(c)}));
     const pts = CASES.filter(c=>PT[c.id] && inR(c)).map(c => pointQ(c));
-    return shuffle([...shuffle(act).slice(0,6), ...shuffle(pts).slice(0,4)]).slice(0,10);
+    const jud = JUDGE.filter(j => BY_ID[j.id] && inR(BY_ID[j.id])).map(j => { const c = BY_ID[j.id];
+      return {kind:"優先すべき対応", c, img:renderView(c.v[0]), ann:true, q:j.q, opts:j.opts, a:0, exp:j.exp}; });
+    const A = shuffle(act), P = shuffle(pts), J = shuffle(jud);
+    const pick = [...J.splice(0,3), ...P.splice(0,3), ...A.splice(0,4)];
+    return shuffle([...pick, ...shuffle([...A,...P,...J])].slice(0,10));
   }
   const pool = [], dz = CASES.filter(c => c.reg!=="アーチファクト");
   const inR = c => (qRegion==="すべて" || c.reg===qRegion) && inScope(c);
@@ -6031,7 +6439,7 @@ function renderSafety(){
     <div class="panel"><h3>画像上の異常に気づいたとき（全症例共通の流れ）</h3>
       <ol class="flow">${ACTION_FLOW.map(([t,d])=>`<li><div><b>${esc(t)}</b><span class="hint">${esc(d)}</span></div></li>`).join("")}</ol>
       <p class="hint" style="margin-top:8px">造影剤の追加・撮像条件の変更・追加撮影は、医師の指示と施設の手順に基づいて行います。</p></div>
-    <div class="safecards">${SAFETY.map(s=>`<div class="panel"><h3>${esc(s.t)}</h3>${li(s.pts.map(esc))}</div>`).join("")}</div>
+    <div class="safecards">${SAFETY.map(s=>`<div class="panel"><h3>${esc(s.t)}</h3>${li(s.pts.map(esc))}${s.ref ? `<p class="refs" style="margin-top:8px;font-size:.8rem">参考：<a href="${esc(s.ref.url)}" target="_blank" rel="noopener noreferrer">${esc(s.ref.t)}</a>（${esc(s.ref.org)}・${esc(s.ref.y)}年）<br><span class="refst ok">根拠資料：確認済み（確認日 ${esc(s.ref.checked)}）</span></p>` : ""}</div>`).join("")}</div>
   </div>`;
 }
 

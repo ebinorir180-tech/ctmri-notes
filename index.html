@@ -270,7 +270,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;color:
 <header class="top">
   <div class="brand">
     <h1>CT・MRI 救急症例ノート</h1>
-    <p>新人診療放射線技師のための症例学習（v1.4・高精細シェーマ・CT WL/WW操作・実画像リンク対応）</p>
+    <p>新人診療放射線技師のための症例学習（v1.5・高精細シェーマ・CT WL/WW操作・実画像リンク対応）</p>
     <p class="scope">救急疾患に加え、救急撮影で偶然見つかる重要所見（偶発腫）や鑑別疾患も収録しています。緊急度（超緊急・緊急・待機的）は、各症例で想定した病態での目安です。同じ疾患でも病態や全身状態で変わります。</p>
   </div>
   <div class="topright">
@@ -708,7 +708,7 @@ TPL["neck"] = { name:"頸部 横断（中咽頭レベル）", draw:(p,o={}) => (
 
 /* ---------- 頸部：甲状腺レベル（新規） ---------- */
 TPL["neck-low"] = { name:"頸部 横断（甲状腺・第7頸椎レベル）", draw:(p,o={}) => {
-  const thy = p.ct ? (p.cect ? "#d2d2d2" : "#ababab") : p.organ;
+  const thy = p.ct ? (p.wlww ? huToHex(p.cect?130:75, p.wlww.wl, p.wlww.ww) : (p.cect ? "#d2d2d2" : "#ababab")) : p.organ;
   return {
   under:`
     ${E(120,122,98,82,p.fat,`stroke="${p.soft}" stroke-width="1.2"`)}
@@ -716,7 +716,7 @@ TPL["neck-low"] = { name:"頸部 横断（甲状腺・第7頸椎レベル）", d
     ${E(106,72,10,5,p.soft)}${E(134,72,10,5,p.soft)}
     ${both(Pa,"M84 96 Q86 82 104 84 Q110 96 106 112 Q100 122 90 118 Q82 110 84 96Z",thy)}
     ${E(120,84,14,4.5,thy)}
-    ${Ci(120,99,12,p.air,`stroke="${p.ct?"#8e8e8e":p.soft}" stroke-width="2.4"`)}
+    ${Ci(120,99,12,p.air,`stroke="${p.ct?(p.wlww?huToHex(60,p.wlww.wl,p.wlww.ww):"#8e8e8e"):p.soft}" stroke-width="2.4"`)}
     ${St("M110 108 Q120 112 130 108",p.soft,2)}
     ${E(126,120,8,6,p.soft)}${Ci(126,120,1.6,p.air)}
     ${Ci(82,114,6,p.vessel)}${Ci(158,114,6,p.vessel)}
@@ -984,7 +984,7 @@ TPL["pelvis"] = { name:"骨盤 横断（寛骨臼レベル）", draw:(p,o={}) =>
     ${E(74,96,9,7,p.soft)}${E(166,96,9,7,p.soft)}
     ${E(96,150,6,16,p.soft)}${E(144,150,6,16,p.soft)}
     ${Ci(64,140,20,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}${Ci(176,140,20,p.marrow,`stroke="${p.bone}" stroke-width="2.5"`)}
-    ${both(St,"M58 132 Q64 130 70 134",p.ct?"#cfcfcf":p.bone,1,'opacity="0.6"')}
+    ${both(St,"M58 132 Q64 130 70 134",p.ct?(p.wlww?huToHex(300,p.wlww.wl,p.wlww.ww):"#cfcfcf"):p.bone,1,'opacity="0.6"')}
     ${St(ACET,p.bone,5)}${St(mirrorX(ACET),p.bone,5)}
     ${both(Pa,"M80 150 Q92 170 86 182 L76 178 Q80 166 72 158Z",p.marrow,`stroke="${p.bone}" stroke-width="2"`)}
     ${Ci(86,94,4,p.vessel)}${Ci(96,96,5,p.vessel)}${Ci(154,94,4,p.vessel)}${Ci(144,96,5,p.vessel)}
@@ -5866,6 +5866,42 @@ SAFETY.push(
 })();
 </script>
 <script>
+/* v1.5：個別出典の追加（判断を誤る影響が大きい症例・安全管理から優先）
+   名称・発行年・発行団体を確認できた資料だけを登録する（確認日 2026-11-29）。
+   checked は「資料の名称・版・発行元を確認した日」で、本文の各推奨とアプリの記載を一つずつ照合した日ではない。 */
+(function(){
+  const CHK = "2026-11-29";
+  const G = {
+    JSS:{t:"脳卒中治療ガイドライン2021［改訂2025］",org:"日本脳卒中学会 脳卒中ガイドライン委員会",y:"2025",item:"急性期脳梗塞・脳出血・くも膜下出血の診療"},
+    JRS:{t:"画像診断ガイドライン 2021年版",org:"日本医学放射線学会",y:"2021",item:"各領域の画像検査の推奨（CQ）",url:"https://www.radiology.jp/content/files/gl2021/diagnostic_imaging_guidelines_2021.pdf"},
+    JCSAO:{t:"2020年改訂版 大動脈瘤・大動脈解離診療ガイドライン",org:"日本循環器学会／日本心臓血管外科学会／日本胸部外科学会／日本血管外科学会",y:"2020",item:"診断（画像検査）と治療",url:"https://www.j-circ.or.jp/cms/wp-content/uploads/2020/07/JCS2020_Ogino.pdf"},
+    JCSPE:{t:"2025年改訂版 肺血栓塞栓症・深部静脈血栓症および肺高血圧症ガイドライン",org:"日本循環器学会 ほか",y:"2025",item:"急性肺血栓塞栓症の診断とリスク層別化"},
+    ABD:{t:"急性腹症診療ガイドライン2025 第2版",org:"急性腹症診療ガイドライン2025改訂出版委員会（日本腹部救急医学会・日本医学放射線学会ほか8学会）",y:"2025",item:"急性腹症の画像検査と鑑別診断",url:"https://minds.jcqhc.or.jp/summary/c00901/"},
+    JATEC:{t:"外傷初期診療ガイドライン JATEC 改訂第6版",org:"日本外傷学会・日本救急医学会 監修",y:"2021",item:"外傷初期診療（primary / secondary survey と画像検査）"}
+  };
+  const add = (ids, ref) => ids.forEach(id => { const c = CASES.find(x=>x.id===id); if (!c) return;
+    c.refs = c.refs || []; if (!c.refs.some(r => r.t===ref.t)) c.refs.push({...ref, checked:CHK}); });
+  add(["stroke","basilar-occlusion","ich","cerebellar-h","sah","hemorrhagic-transformation"], G.JSS);
+  add(["stroke","basilar-occlusion","sah"], {...G.JRS, item:"脳神経領域：急性期脳血管障害の画像検査"});
+  add(["dissection-a","dissection-b","imh","taa","aaa-rupture"], G.JCSAO);
+  add(["pe"], G.JCSPE);
+  add(["perforation","strangulation","sbo","appendicitis","cholecystitis","diverticulitis","ischemic-colitis","intussusception",
+       "sigmoid-volvulus","obturator-hernia","inguinal-hernia","sma-occlusion","ureter-stone","ovarian-torsion","ectopic","testicular-torsion"], G.ABD);
+  add(["asdh","edh","contusion","dai","cspine-fx","burst-fx","ptx","hemothorax","rib-fx","tai",
+       "liver-injury","spleen-injury","kidney-injury","bowel-injury","pelvic-fx"], G.JATEC);
+  CASES.forEach(c => (c.refs||[]).forEach(r => { if (r.doi && !r.url) r.url = "https://doi.org/" + r.doi; }));
+
+  /* 安全管理の根拠資料 */
+  const S = id => SAFETY.find(x => x.id===id);
+  const CM = {t:"ACR Manual on Contrast Media（2025年版）",org:"American College of Radiology",y:"2025",url:"https://www.acr.org/Clinical-Resources/Contrast-Manual",checked:CHK};
+  const MR = {t:"ACR Manual on MR Safety（2024年版）",org:"American College of Radiology",y:"2024",url:"https://www.acr.org/Quality-Safety/Radiology-Safety/MR-Safety",checked:CHK};
+  const JMR = {t:"臨床MRI安全運用のための指針",org:"日本医学放射線学会（学会ホームページで公開）",y:"2026",url:"https://radiology.jp",checked:CHK};
+  ["contrast-reaction","extravasation"].forEach(id => { const x = S(id); if (x) x.refs = [CM]; });
+  ["mri-implant","mri-projectile","mri-burn"].forEach(id => { const x = S(id); if (x) x.refs = [JMR, MR]; });
+  const d = S("dose"); if (d && d.ref) { d.refs = [d.ref]; }
+})();
+</script>
+<script>
 /* ===== 準備 ===== */
 CASES.sort((a,b) => REGIONS.indexOf(a.reg) - REGIONS.indexOf(b.reg));
 const BY_ID = Object.fromEntries(CASES.map(c => [c.id, c]));
@@ -6118,7 +6154,7 @@ function renderDetail(){
           <div class="wlpresets">${WL_PRESETS.map(pr=>`<button type="button" data-wl="${pr.wl}" data-ww="${pr.ww}" aria-pressed="${curW.wl===pr.wl && curW.ww===pr.ww}">${pr.label}</button>`).join("")}<button type="button" id="wlReset" title="この症例データに登録した推奨 WL/WW に戻す">この症例の推奨値</button></div>
           <div class="wlsliders">
             <label for="wlRange">WL</label><input id="wlRange" type="range" min="-800" max="700" step="5" value="${curW.wl}"><span class="num" id="wlNum">${curW.wl}</span>
-            <label for="wwRange">WW</label><input id="wwRange" type="range" min="20" max="2500" step="10" value="${curW.ww}"><span class="num" id="wwNum">${curW.ww}</span>
+            <label for="wwRange">WW</label><input id="wwRange" type="range" min="20" max="2500" step="5" value="${curW.ww}"><span class="num" id="wwNum">${curW.ww}</span>
           </div>
           <p class="wlnote">初期表示は、この症例に登録した推奨条件（WL ${defW.wl} / WW ${defW.ww}）です。模式図の各組織・病変に代表的な CT 値を割り当てた疑似表示であり、実際の DICOM 画像のウィンドウ操作や CT 値を再現するものではありません。</p>
         </div>` : ""}
@@ -6143,6 +6179,7 @@ function renderDetail(){
           <p class="hint" style="margin:8px 0 0"><button class="linkbtn" id="toFlow">異常に気づいたときの行動の流れ（安全管理）を見る</button></p></section>
         <section><h3>鑑別・まぎらわしいもの</h3>${ddxHtml(c)}</section>
         <section class="refs"><h3>根拠・参考資料</h3>${c.refs ? `<ul>${c.refs.map(r=>`<li>${r.url && /^https:\/\//.test(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.t)}</a>` : esc(r.t)}<br><span class="meta">${esc(r.org)}・${esc(r.y)}年／参照：${esc(r.item)}${r.doi?`／doi: ${esc(r.doi)}`:""}</span><br><span class="refst ${r.checked?"ok":""}">${r.checked ? `根拠資料：確認済み（確認日 ${esc(r.checked)}）` : "根拠資料：登録済み・内容の照合は未確認"}</span></li>`).join("")}</ul>` : `<p class="hint"><span class="refst">根拠資料：未登録</span>　この症例の個別の出典はまだ登録していません（監修時に追加予定）。一般的な教科書的知識に基づく学習用の記載です。</p>`}
+          ${c.refs ? `<p class="meta" style="font-size:.74rem;color:var(--muted)">「確認済み」は、資料の名称・版・発行元を確認した日です。資料の各推奨とアプリの記載を一つずつ照合したものではありません（監修時に照合予定）。</p>` : ""}
           <p class="meta" style="font-size:.78rem;color:var(--muted)">記載見直し日：${c.revised||"—"}（記載内容を見直した日。根拠資料との照合日ではありません）</p></section>
       </div>
     </div>
@@ -6439,10 +6476,19 @@ function renderSafety(){
     <div class="panel"><h3>画像上の異常に気づいたとき（全症例共通の流れ）</h3>
       <ol class="flow">${ACTION_FLOW.map(([t,d])=>`<li><div><b>${esc(t)}</b><span class="hint">${esc(d)}</span></div></li>`).join("")}</ol>
       <p class="hint" style="margin-top:8px">造影剤の追加・撮像条件の変更・追加撮影は、医師の指示と施設の手順に基づいて行います。</p></div>
-    <div class="safecards">${SAFETY.map(s=>`<div class="panel"><h3>${esc(s.t)}</h3>${li(s.pts.map(esc))}${s.ref ? `<p class="refs" style="margin-top:8px;font-size:.8rem">参考：<a href="${esc(s.ref.url)}" target="_blank" rel="noopener noreferrer">${esc(s.ref.t)}</a>（${esc(s.ref.org)}・${esc(s.ref.y)}年）<br><span class="refst ok">根拠資料：確認済み（確認日 ${esc(s.ref.checked)}）</span></p>` : ""}</div>`).join("")}</div>
+    <div class="safecards">${SAFETY.map(s=>`<div class="panel"><h3>${esc(s.t)}</h3>${li(s.pts.map(esc))}${(s.refs||(s.ref?[s.ref]:[])).length ? `<p class="refs" style="margin-top:8px;font-size:.8rem">参考：${(s.refs||[s.ref]).map(r=>`<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.t)}</a>（${esc(r.org)}・${esc(r.y)}年）`).join("<br>")}<br><span class="refst ok">根拠資料：確認済み（確認日 ${esc((s.refs||[s.ref])[0].checked)}）</span></p>` : ""}</div>`).join("")}</div>
   </div>`;
 }
 
+/* 絞り込みや検索を変えたとき、詳細画面の「前の症例／次の症例」も今の一覧に合わせて更新する */
+function refreshNav(){
+  const pb = $("#prevCase"), nb = $("#nextCase"); if (!pb || !nb || !BY_ID[current]) return;
+  const L = CASES.filter(matches), i = L.findIndex(x=>x.id===current), pv = i>0?L[i-1]:null, nx = i>=0&&i<L.length-1?L[i+1]:null;
+  const go = id => { openCase(id); $("#detail").scrollIntoView({behavior:"smooth", block:"start"}); };
+  pb.disabled = !pv; pb.title = pv?pv.name:""; pb.textContent = `← ${pv?pv.name:"前の症例"}`; pb.onclick = pv ? () => go(pv.id) : null;
+  nb.disabled = !nx; nb.title = nx?nx.name:""; nb.textContent = `${nx?nx.name:"次の症例"} →`; nb.onclick = nx ? () => go(nx.id) : null;
+}
+{ const _renderList = renderList; renderList = function(){ _renderList(); refreshNav(); }; }
 renderPreset(); renderFilters(); renderModFilter(); renderList(); renderDetail(); renderSymptom(); renderSetup(); renderRSetup(); renderHome();
 </script>
 <script>
